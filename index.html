@@ -1,0 +1,3538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智旅导航 · 最优路线规划</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --blue-900: #0a2540;
+      --blue-800: #0e3460;
+      --blue-600: #1a6fc4;
+      --blue-500: #2688d4;
+      --blue-400: #4aa3e8;
+      --blue-300: #7dc4f5;
+      --blue-100: #dbeeff;
+      --blue-50:  #f0f7ff;
+      --teal-500: #14b8a6;
+      --teal-400: #2dd4bf;
+      --teal-100: #ccfbf1;
+      --accent:   #ff6b35;
+      --accent-s: #ff8c5a;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --amber:    #f59e0b;
+      --purple:   #8b5cf6;
+      --gray-900: #111827;
+      --gray-700: #374151;
+      --gray-500: #6b7280;
+      --gray-300: #d1d5db;
+      --gray-200: #e5e7eb;
+      --gray-100: #f3f4f6;
+      --gray-50:  #f9fafb;
+      --white:    #ffffff;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-md: 0 4px 16px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+      --shadow-lg: 0 10px 40px rgba(0,0,0,.14), 0 4px 12px rgba(0,0,0,.08);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --transition: 0.2s cubic-bezier(.4,0,.2,1);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: 'Noto Sans SC', system-ui, sans-serif; }
+    body { background: var(--gray-50); color: var(--gray-900); overflow: hidden; }
+
+    #app { display: flex; height: 100vh; width: 100vw; }
+
+    /* Sidebar */
+    #sidebar {
+      width: 390px; min-width: 330px; max-width: 430px;
+      display: flex; flex-direction: column;
+      background: var(--white);
+      box-shadow: 4px 0 24px rgba(10,37,64,.1);
+      z-index: 10; position: relative;
+    }
+    #sidebar-header {
+      background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-600) 60%, var(--teal-500) 100%);
+      padding: 18px 20px 14px; flex-shrink: 0;
+    }
+    .logo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; }
+    .logo-icon {
+      width: 36px; height: 36px; background: rgba(255,255,255,.15);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .logo-text { font-size: 20px; font-weight: 700; color: var(--white); letter-spacing: .5px; }
+    .logo-sub { font-size: 11px; color: rgba(255,255,255,.65); margin-left: 46px; letter-spacing: 1px; }
+
+    /* Tabs */
+    .tab-bar { display: flex; background: var(--white); border-bottom: 1px solid var(--gray-100); flex-shrink: 0; }
+    .tab-btn {
+      flex: 1; padding: 11px 8px; font-size: 13px; font-weight: 500;
+      color: var(--gray-500); background: transparent; border: none; cursor: pointer;
+      position: relative; transition: color var(--transition); font-family: inherit;
+    }
+    .tab-btn.active { color: var(--blue-600); }
+    .tab-btn.active::after {
+      content: ''; position: absolute; bottom: 0; left: 10%; right: 10%;
+      height: 2px; background: linear-gradient(90deg, var(--blue-600), var(--teal-500));
+      border-radius: 2px 2px 0 0;
+    }
+    .tab-btn:hover:not(.active) { color: var(--gray-700); }
+    .tab-panel { display: none; flex: 1; overflow-y: auto; padding: 14px 14px 24px; }
+    .tab-panel.active { display: flex; flex-direction: column; gap: 11px; }
+    .tab-panel::-webkit-scrollbar { width: 4px; }
+    .tab-panel::-webkit-scrollbar-track { background: transparent; }
+    .tab-panel::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 4px; }
+
+    /* Action Buttons */
+    .tl-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .tl-act-btn {
+      flex: 1; padding: 6px 8px; border: none; border-radius: 6px;
+      font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit;
+      transition: all 0.18s ease; display: flex; align-items: center;
+      justify-content: center; gap: 3px; letter-spacing: 0.3px;
+    }
+    .nav-btn {
+      background: linear-gradient(135deg, #1a6fc4 0%, #2a9df4 100%);
+      color: #fff; box-shadow: 0 2px 8px rgba(26,111,196,0.25);
+    }
+    .nav-btn:hover { background: linear-gradient(135deg,#0e5aad,#1a87e0); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,111,196,0.35); }
+    .taxi-btn {
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+      color: #78350f; box-shadow: 0 2px 8px rgba(245,158,11,0.25);
+    }
+    .taxi-btn:hover { background: linear-gradient(135deg,#d97706,#f59e0b); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(245,158,11,0.35); }
+
+    /* ── 餐厅推荐模块 ── */
+    .meal-slot {
+      margin: 10px 0 4px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid rgba(79,172,254,0.25);
+      background: linear-gradient(135deg, rgba(79,172,254,0.06) 0%, rgba(0,242,254,0.04) 100%);
+    }
+    .meal-slot-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 12px; cursor: pointer;
+      background: linear-gradient(90deg, rgba(79,172,254,0.13) 0%, rgba(0,242,254,0.08) 100%);
+      border-bottom: 1px solid rgba(79,172,254,0.15);
+      user-select: none;
+      transition: background 0.18s;
+    }
+    .meal-slot-header:hover { background: linear-gradient(90deg,rgba(79,172,254,0.22),rgba(0,242,254,0.14)); }
+    .meal-slot-icon { font-size: 16px; }
+    .meal-slot-title { font-size: 12.5px; font-weight: 700; color: #0e6ba8; flex: 1; }
+    .meal-slot-badge {
+      font-size: 10px; font-weight: 600; color: #fff;
+      background: linear-gradient(90deg,#4FACFE,#00F2FE);
+      padding: 2px 8px; border-radius: 20px; letter-spacing: 0.3px;
+    }
+    .meal-slot-arrow { font-size: 10px; color: #4FACFE; transition: transform 0.2s; }
+    .meal-slot-header.open .meal-slot-arrow { transform: rotate(90deg); }
+    .meal-slot-body { padding: 10px 10px 8px; display: none; }
+    .meal-slot-body.open { display: block; }
+    .meal-loading {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 8px; color: #4FACFE; font-size: 12px; font-weight: 500;
+    }
+    .meal-loading-spinner {
+      width: 14px; height: 14px; border: 2px solid rgba(79,172,254,0.2);
+      border-top-color: #4FACFE; border-radius: 50%;
+      animation: spin 0.7s linear infinite; flex-shrink: 0;
+    }
+    /* ── 时间轴内联餐厅推荐块（橙色主题，自动展开） ── */
+    .tl-meal-block {
+      margin: 6px 0 14px 0;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(251,146,60,0.38);
+      background: linear-gradient(135deg,rgba(255,247,237,0.99) 0%,rgba(255,237,213,0.96) 100%);
+      box-shadow: 0 4px 18px rgba(249,115,22,0.11);
+      animation: fadeSlideIn 0.38s ease;
+    }
+    @keyframes fadeSlideIn { from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);} }
+    .tl-meal-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px 9px;
+      background: linear-gradient(90deg,rgba(251,146,60,0.20) 0%,rgba(253,186,116,0.12) 100%);
+      border-bottom: 1px solid rgba(251,146,60,0.22);
+    }
+    .tl-meal-icon  { font-size: 18px; line-height: 1; }
+    .tl-meal-title { font-size: 13px; font-weight: 800; color: #9a3412; flex: 1; }
+    .tl-meal-time-badge {
+      font-size: 10px; font-weight: 700; color: #fff;
+      background: linear-gradient(90deg,#f97316,#fb923c);
+      padding: 2px 10px; border-radius: 20px;
+    }
+    .tl-meal-best {
+      font-size: 10px; font-weight: 700; color: #fff;
+      background: linear-gradient(90deg,#f59e0b,#fbbf24);
+      padding: 2px 9px; border-radius: 20px; margin-left: 4px;
+    }
+    .tl-meal-body { padding: 10px 12px 12px; }
+    .tl-meal-loading {
+      display: flex; align-items: center; gap: 8px;
+      padding: 14px 8px; color: #f97316; font-size: 12px; font-weight: 500;
+    }
+    .tl-meal-spinner {
+      width: 16px; height: 16px; border: 2.5px solid rgba(249,115,22,0.2);
+      border-top-color: #f97316; border-radius: 50%;
+      animation: spin 0.7s linear infinite; flex-shrink: 0;
+    }
+    .tl-meal-empty { font-size: 12px; color: #94a3b8; padding: 12px 8px; text-align: center; }
+    /* 最优推荐卡片 */
+    .restaurant-card.best-pick {
+      border-color: rgba(245,158,11,0.55) !important;
+      background: linear-gradient(135deg,#fffbeb 0%,#fff7ed 100%);
+    }
+    .best-pick-ribbon {
+      position: absolute; top: 0; right: 12px;
+      background: linear-gradient(90deg,#f59e0b,#f97316);
+      color: #fff; font-size: 9.5px; font-weight: 800;
+      padding: 2px 10px; border-radius: 0 0 8px 8px;
+      letter-spacing: 0.5px; pointer-events: none;
+    }
+    .rc-score-wrap {
+      display: flex; flex-direction: column; align-items: flex-end;
+      margin-left: auto; flex-shrink: 0; gap: 2px;
+    }
+    .rc-score-num  { font-size: 16px; font-weight: 800; color: #f97316; line-height: 1; }
+    .rc-score-label{ font-size: 9px; color: #94a3b8; }
+    .rc-divider    { height: 1px; background: rgba(251,146,60,0.14); margin: 7px 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .meal-empty { font-size: 12px; color: #94a3b8; padding: 10px 8px; text-align: center; }
+    .restaurant-list { display: flex; flex-direction: column; gap: 8px; }
+    .restaurant-card {
+      background: #fff;
+      border: 1px solid rgba(79,172,254,0.2);
+      border-radius: 8px;
+      padding: 10px 11px;
+      transition: box-shadow 0.18s, border-color 0.18s, transform 0.18s;
+      cursor: default;
+    }
+    .restaurant-card:hover { border-color: #4FACFE; box-shadow: 0 4px 16px rgba(79,172,254,0.18); transform: translateY(-1px); }
+    .rc-top { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 6px; }
+    .rc-rank {
+      width: 22px; height: 22px; flex-shrink: 0;
+      background: linear-gradient(135deg,#4FACFE,#00F2FE);
+      color: #fff; border-radius: 50%;
+      font-size: 11px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(79,172,254,0.3);
+    }
+    .rc-rank.gold   { background: linear-gradient(135deg,#f59e0b,#fbbf24); box-shadow: 0 2px 8px rgba(245,158,11,0.4); }
+    .rc-rank.silver { background: linear-gradient(135deg,#94a3b8,#cbd5e1); }
+    .rc-rank.bronze { background: linear-gradient(135deg,#cd7c2f,#d97706); }
+    .rc-info { flex: 1; min-width: 0; }
+    .rc-name { font-size: 13.5px; font-weight: 800; color: #0e2a4a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rc-type { font-size: 10.5px; color: #64748b; margin-top: 1px; }
+    .rc-score-wrap { display: flex; align-items: center; gap: 5px; margin-left: auto; flex-shrink: 0; flex-direction: column; align-items: flex-end; }
+    .rc-score-num { font-size: 15px; font-weight: 800; color: #f97316; line-height: 1; }
+    .rc-score-label { font-size: 9px; color: #94a3b8; }
+    .rc-rating-bar { width: 48px; height: 4px; background: rgba(249,115,22,0.15); border-radius: 4px; overflow: hidden; margin-top: 2px; }
+    .rc-score-fill { height: 100%; background: linear-gradient(90deg,#f59e0b,#f97316); border-radius: 4px; transition: width 0.6s ease; }
+    .rc-addr { font-size: 11px; color: #64748b; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 4px; }
+    .rc-addr-icon { flex-shrink: 0; margin-top: 1px; }
+    .rc-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .rc-tag {
+      font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 20px;
+      background: rgba(249,115,22,0.08); color: #c2410c; border: 1px solid rgba(249,115,22,0.2);
+    }
+    .rc-tag.dist { background: rgba(34,197,94,0.10); color: #15803d; border-color: rgba(34,197,94,0.25); }
+    .rc-tag.cost { background: rgba(245,158,11,0.10); color: #92400e; border-color: rgba(245,158,11,0.25); }
+    .rc-tag.tel  { background: rgba(79,172,254,0.10); color: #0e6ba8; border-color: rgba(79,172,254,0.25); }
+    .rc-divider { height: 1px; background: rgba(251,146,60,0.12); margin: 7px 0; }
+    .rc-actions { display: flex; gap: 6px; }
+    .rc-btn {
+      flex: 1; padding: 5px 8px; border: none; border-radius: 6px;
+      font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      transition: all 0.16s;
+    }
+    .rc-btn-detail {
+      background: linear-gradient(90deg,#4FACFE,#00F2FE);
+      color: #fff; box-shadow: 0 2px 8px rgba(79,172,254,0.28);
+    }
+    .rc-btn-detail:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,172,254,0.38); }
+    .rc-btn-nav {
+      background: linear-gradient(135deg,#1a6fc4,#2a9df4);
+      color: #fff; box-shadow: 0 2px 8px rgba(26,111,196,0.2);
+    }
+    .rc-btn-nav:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .rc-btn-tel {
+      background: linear-gradient(135deg,#f59e0b,#fbbf24);
+      color: #78350f; box-shadow: 0 2px 6px rgba(245,158,11,0.2);
+    }
+    .rc-btn-tel:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    /* Form */
+    .section-label { font-size: 11px; font-weight: 600; color: var(--gray-500); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .input-group { display: flex; flex-direction: column; gap: 4px; }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .input-icon { position: absolute; left: 10px; font-size: 14px; color: var(--gray-500); pointer-events: none; }
+    input[type="text"], input[type="number"], select {
+      width: 100%; padding: 9px 10px 9px 34px;
+      border: 1.5px solid var(--gray-300); border-radius: var(--radius-sm);
+      font-size: 13px; font-family: inherit; color: var(--gray-900);
+      background: var(--white); outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus {
+      border-color: var(--blue-500); box-shadow: 0 0 0 3px rgba(38,136,212,.12);
+    }
+    input.no-icon, select.no-icon { padding-left: 10px; }
+
+    .autocomplete-wrap { position: relative; }
+    .autocomplete-list {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: var(--white); border: 1.5px solid var(--blue-300);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+      max-height: 200px; overflow-y: auto; z-index: 9999; display: none;
+    }
+    .autocomplete-list.open { display: block; }
+    .autocomplete-item { padding: 9px 12px; font-size: 12px; cursor: pointer; border-bottom: 1px solid var(--gray-100); transition: background var(--transition); }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover { background: var(--blue-50); }
+    .autocomplete-item .item-name { font-weight: 500; color: var(--gray-900); }
+    .autocomplete-item .item-addr { color: var(--gray-500); font-size: 11px; margin-top: 2px; }
+
+    /* Destination card */
+    .dest-list { display: flex; flex-direction: column; gap: 8px; }
+    .dest-card {
+      background: var(--gray-50); border: 1.5px solid var(--gray-200);
+      border-radius: var(--radius-md); padding: 10px 12px; position: relative;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .dest-card:hover { border-color: var(--blue-300); box-shadow: var(--shadow-sm); }
+    .dest-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .dest-index {
+      width: 22px; height: 22px; background: linear-gradient(135deg, var(--blue-600), var(--teal-500));
+      color: var(--white); border-radius: 50%; font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .dest-name-input {
+      flex: 1; font-size: 13px; font-weight: 500; padding: 4px 8px;
+      border: 1px solid transparent; border-radius: 4px; background: transparent;
+      font-family: inherit; color: var(--gray-900); outline: none;
+      transition: border-color var(--transition);
+    }
+    .dest-name-input:focus { border-color: var(--blue-400); background: var(--white); }
+    .dest-remove {
+      width: 22px; height: 22px; border: none; background: transparent;
+      color: var(--gray-400); cursor: pointer; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+      transition: color var(--transition), background var(--transition); flex-shrink: 0;
+    }
+    .dest-remove:hover { color: var(--red); background: #fef2f2; }
+
+    /* dest-meta: time row */
+    .dest-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .dest-meta-item { display: flex; flex-direction: column; gap: 3px; }
+    .dest-meta-label { font-size: 10px; color: var(--gray-500); font-weight: 500; }
+    .dest-meta input, .dest-meta select {
+      padding: 5px 6px; font-size: 12px; border-radius: 4px;
+    }
+
+    /* 游览时长选择器 */
+    .dur-selector {
+      display: flex; align-items: center; gap: 4px; margin-top: 8px;
+      background: linear-gradient(135deg, var(--teal-100), var(--blue-50));
+      border: 1.5px solid var(--teal-400);
+      border-radius: var(--radius-sm); padding: 7px 10px;
+    }
+    .dur-label { font-size: 11px; font-weight: 600; color: #0f766e; flex-shrink: 0; }
+    .dur-fields { display: flex; align-items: center; gap: 6px; flex: 1; }
+    .dur-field-group { display: flex; align-items: center; gap: 3px; }
+    .dur-select {
+      padding: 4px 6px !important; font-size: 12px !important; border-radius: 4px !important;
+      border: 1.5px solid var(--teal-400) !important; background: var(--white) !important;
+      color: #0f766e !important; font-weight: 600 !important; min-width: 52px;
+      width: auto !important; cursor: pointer;
+    }
+    .dur-select:focus { border-color: var(--teal-500) !important; box-shadow: 0 0 0 3px rgba(20,184,166,.15) !important; }
+    .dur-unit { font-size: 11px; color: #0f766e; font-weight: 500; }
+    .dur-preview {
+      margin-left: auto; font-size: 11px; color: #0f766e;
+      font-weight: 700; background: var(--teal-400); color: #fff;
+      padding: 2px 8px; border-radius: 10px; white-space: nowrap;
+    }
+
+    /* Add dest button */
+    .btn-add-dest {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px; background: var(--blue-50); border: 1.5px dashed var(--blue-300);
+      border-radius: var(--radius-md); color: var(--blue-600); font-size: 13px;
+      font-weight: 500; cursor: pointer; font-family: inherit;
+      transition: background var(--transition), border-color var(--transition);
+    }
+    .btn-add-dest:hover { background: var(--blue-100); border-color: var(--blue-400); }
+
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .settings-grid .input-group { gap: 4px; }
+
+    .btn-plan {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px;
+      background: linear-gradient(135deg, var(--blue-600) 0%, var(--blue-400) 60%, var(--teal-500) 100%);
+      color: var(--white); border: none; border-radius: var(--radius-md);
+      font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
+      box-shadow: 0 4px 20px rgba(26,111,196,.38);
+      transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+      letter-spacing: .5px;
+    }
+    .btn-plan:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(26,111,196,.48); }
+    .btn-plan:active:not(:disabled) { transform: translateY(0); }
+    .btn-plan:disabled { opacity: .6; cursor: not-allowed; }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: var(--white); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result */
+    .result-summary {
+      background: linear-gradient(135deg, var(--blue-50) 0%, #e8f4fd 100%);
+      border: 1.5px solid var(--blue-200, #bfdbfe); border-radius: var(--radius-lg); padding: 14px 16px;
+    }
+    .result-summary.error { background: #fef2f2; border-color: #fecaca; }
+    .result-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .stat-item { text-align: center; background: var(--white); border-radius: var(--radius-sm); padding: 8px 4px; }
+    .stat-value { font-size: 16px; font-weight: 700; color: var(--blue-600); line-height: 1.2; }
+    .stat-label { font-size: 10px; color: var(--gray-500); margin-top: 2px; }
+
+    .route-order { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .route-tag {
+      display: flex; align-items: center; gap: 4px; background: var(--white);
+      border: 1.5px solid var(--blue-300); border-radius: 20px; padding: 4px 10px;
+      font-size: 11px; font-weight: 500; color: var(--blue-700, #1d4ed8);
+    }
+    .route-tag .tag-arrow { color: var(--gray-400); font-size: 10px; }
+
+    /* Timeline */
+    .timeline { display: flex; flex-direction: column; gap: 0; }
+    .timeline-item { display: flex; gap: 12px; position: relative; }
+    .timeline-item:not(:last-child) .tl-line {
+      position: absolute; left: 15px; top: 34px; bottom: -1px; width: 2px; background: var(--gray-200);
+    }
+    .tl-dot {
+      width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
+      justify-content: center; font-size: 12px; font-weight: 700; color: var(--white);
+      flex-shrink: 0; margin-top: 4px; position: relative; z-index: 1;
+    }
+    .tl-dot.start { background: var(--green); }
+    .tl-dot.stop  { background: linear-gradient(135deg, var(--blue-600), var(--teal-500)); }
+    .tl-dot.end   { background: var(--accent); }
+    .tl-content {
+      flex: 1; background: var(--white); border: 1.5px solid var(--gray-100);
+      border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 8px; box-shadow: var(--shadow-sm);
+    }
+    .tl-name { font-size: 13px; font-weight: 600; color: var(--gray-900); margin-bottom: 4px; }
+    .tl-times { display: flex; gap: 10px; flex-wrap: wrap; }
+    .tl-time-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--gray-600, #4b5563); }
+    .tl-time-item .ti-label { color: var(--gray-400); }
+    .tl-badges { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .tl-badge { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+    .tl-badge.dist  { background: var(--blue-50); color: var(--blue-700, #1d4ed8); }
+    .tl-badge.wait  { background: #fef3c7; color: #92400e; }
+    .tl-badge.visit { background: #d1fae5; color: #065f46; }
+    .tl-badge.dur   { background: var(--teal-100); color: #0f766e; }
+
+    /* 攻略折叠区 */
+    .itinerary-toggle {
+      display: flex; align-items: center; gap: 5px;
+      margin-top: 8px; padding: 5px 0 0;
+      border-top: 1px dashed var(--gray-200);
+      font-size: 11.5px; color: var(--teal-500); font-weight: 600;
+      cursor: pointer; user-select: none;
+      transition: color var(--transition);
+    }
+    .itinerary-toggle:hover { color: var(--blue-600); }
+    .itinerary-toggle .toggle-arrow { font-size: 10px; transition: transform .2s; }
+    .itinerary-toggle.open .toggle-arrow { transform: rotate(90deg); }
+
+    .itinerary-body {
+      display: none; margin-top: 8px;
+      background: linear-gradient(135deg, #f0fdfa, #f0f7ff);
+      border: 1px solid var(--teal-400); border-radius: var(--radius-sm);
+      padding: 10px 12px; animation: fadeIn .2s ease;
+    }
+    .itinerary-body.open { display: block; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+
+    .itin-title { font-size: 11px; font-weight: 700; color: #0f766e; margin-bottom: 8px; letter-spacing: .5px; }
+    .itin-steps { display: flex; flex-direction: column; gap: 0; }
+    .itin-step { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; position: relative; }
+    .itin-step:not(:last-child)::after {
+      content: ''; position: absolute; left: 9px; top: 22px; bottom: -3px; width: 1.5px;
+      background: linear-gradient(to bottom, var(--teal-400), transparent);
+    }
+    .itin-dot {
+      width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+      display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700;
+    }
+    .itin-dot.phase-0 { background: #d1fae5; color: #065f46; }
+    .itin-dot.phase-1 { background: var(--teal-100); color: #0f766e; }
+    .itin-dot.phase-2 { background: var(--blue-100); color: var(--blue-700, #1d4ed8); }
+    .itin-dot.phase-3 { background: #fef9c3; color: #854d0e; }
+    .itin-dot.phase-4 { background: #fce7f3; color: #9d174d; }
+    .itin-dot.phase-5 { background: #f3e8ff; color: #6b21a8; }
+    .itin-dot.phase-6 { background: #fee2e2; color: #991b1b; }
+    .itin-right { flex: 1; }
+    .itin-time { font-size: 10px; font-weight: 700; color: var(--teal-500); margin-bottom: 1px; }
+    .itin-act  { font-size: 11.5px; color: var(--gray-700); font-weight: 500; }
+    .itin-tip  { font-size: 10.5px; color: var(--gray-400); margin-top: 1px; line-height: 1.4; }
+
+    .infeasible-msg {
+      padding: 12px 14px; background: #fef2f2; border: 1.5px solid #fecaca;
+      border-radius: var(--radius-md); color: #991b1b; font-size: 12px; line-height: 1.6;
+    }
+
+    /* Map */
+    #map-container { flex: 1; position: relative; }
+    #map { width: 100%; height: 100%; }
+    #map-toolbar { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
+    .map-tool-btn {
+      width: 40px; height: 40px; background: var(--white); border: none; border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md); cursor: pointer; display: flex; align-items: center;
+      justify-content: center; font-size: 16px; color: var(--gray-700);
+      transition: background var(--transition), color var(--transition);
+    }
+    .map-tool-btn:hover { background: var(--blue-50); color: var(--blue-600); }
+    .map-tool-btn.active { background: var(--blue-600); color: var(--white); }
+    #map-info-chip {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--white); border-radius: 20px; padding: 8px 16px;
+      box-shadow: var(--shadow-md); font-size: 12px; color: var(--gray-700);
+      pointer-events: none; z-index: 100; opacity: 0; transition: opacity var(--transition); white-space: nowrap;
+    }
+    #map-info-chip.visible { opacity: 1; }
+
+    /* Toast */
+    #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      padding: 10px 16px; border-radius: var(--radius-md); font-size: 13px; font-weight: 500;
+      color: var(--white); box-shadow: var(--shadow-lg); animation: slideIn .3s ease; max-width: 300px;
+    }
+    .toast.info    { background: var(--blue-600); }
+    .toast.success { background: var(--green); }
+    .toast.error   { background: var(--red); }
+    .toast.warning { background: var(--amber); }
+    @keyframes slideIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+
+    @media (max-width: 768px) {
+      #app { flex-direction: column; }
+      #sidebar { width: 100%; max-width: 100%; height: 56vh; min-width: 0; }
+      #map-container { flex: 1; }
+    }
+    .divider { height: 1px; background: var(--gray-100); margin: 3px 0; }
+    .empty-state { text-align: center; padding: 32px 16px; color: var(--gray-400); }
+    .empty-state .es-icon { font-size: 40px; margin-bottom: 10px; }
+    .empty-state .es-text { font-size: 13px; }
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .toggle { position: relative; width: 34px; height: 18px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider { position: absolute; inset: 0; background: var(--gray-300); border-radius: 18px; cursor: pointer; transition: background var(--transition); }
+    .toggle-slider::before { content: ''; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; background: var(--white); border-radius: 50%; transition: transform var(--transition); }
+    .toggle input:checked + .toggle-slider { background: var(--blue-500); }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+    .toggle-label { font-size: 12px; color: var(--gray-600, #4b5563); }
+    .help-tip { font-size: 11px; color: var(--gray-400); line-height: 1.5; padding: 8px 10px; background: var(--gray-50); border-radius: var(--radius-sm); border-left: 3px solid var(--teal-400); }
+
+    /* ══════════════════════════════════════
+       AI 智能调整面板
+    ══════════════════════════════════════ */
+    /* AI 渐变徽章 */
+    .ai-tab-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      color: #fff; padding: 1px 7px; border-radius: 20px;
+      margin-left: 4px; letter-spacing: 0.3px;
+    }
+    /* AI 面板整体 */
+    #panel-ai { display: none; flex-direction: column; gap: 0; padding: 0; }
+    #panel-ai.active { display: flex; }
+
+    /* AI 对话区 */
+    .ai-chat-wrap {
+      flex: 1; overflow-y: auto; padding: 14px 14px 0;
+      display: flex; flex-direction: column; gap: 10px;
+      min-height: 0;
+    }
+    .ai-chat-wrap::-webkit-scrollbar { width: 4px; }
+    .ai-chat-wrap::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 4px; }
+
+    /* 气泡 */
+    .ai-bubble { display: flex; gap: 8px; align-items: flex-start; animation: fadeIn .25s ease; }
+    .ai-bubble.user { flex-direction: row-reverse; }
+    .ai-avatar {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700;
+    }
+    .ai-avatar.bot {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff; box-shadow: 0 2px 8px rgba(102,126,234,.35);
+    }
+    .ai-avatar.user { background: linear-gradient(135deg, var(--blue-600), var(--teal-500)); color: #fff; }
+    .ai-msg {
+      max-width: 85%; padding: 9px 12px; border-radius: 12px;
+      font-size: 12.5px; line-height: 1.65; word-break: break-word;
+    }
+    .ai-bubble.bot  .ai-msg { background: #f3f0ff; color: #2d1b69; border-radius: 4px 12px 12px 12px; }
+    .ai-bubble.user .ai-msg { background: linear-gradient(135deg, var(--blue-600), var(--teal-500)); color: #fff; border-radius: 12px 4px 12px 12px; }
+
+    /* AI 思考动效 */
+    .ai-thinking { display: flex; align-items: center; gap: 4px; padding: 10px 14px; }
+    .ai-thinking-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      animation: aiDotBounce 1.2s ease-in-out infinite;
+    }
+    .ai-thinking-dot:nth-child(2) { animation-delay: .2s; }
+    .ai-thinking-dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes aiDotBounce { 0%,80%,100%{transform:scale(.7);opacity:.5} 40%{transform:scale(1);opacity:1} }
+
+    /* 快捷指令标签 */
+    .ai-quick-wrap { padding: 10px 14px 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .ai-quick-chip {
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 20px; cursor: pointer; border: 1.5px solid;
+      transition: all .18s; white-space: nowrap;
+      font-family: inherit;
+    }
+    .ai-quick-chip.purple { border-color: #a78bfa; color: #6d28d9; background: #f5f3ff; }
+    .ai-quick-chip.purple:hover { background: #ede9fe; }
+    .ai-quick-chip.orange { border-color: #fb923c; color: #c2410c; background: #fff7ed; }
+    .ai-quick-chip.orange:hover { background: #fed7aa; }
+    .ai-quick-chip.blue   { border-color: var(--blue-400); color: var(--blue-700, #1d4ed8); background: var(--blue-50); }
+    .ai-quick-chip.blue:hover   { background: var(--blue-100); }
+    .ai-quick-chip.green  { border-color: #4ade80; color: #15803d; background: #f0fdf4; }
+    .ai-quick-chip.green:hover  { background: #dcfce7; }
+
+    /* 输入区 */
+    .ai-input-area {
+      padding: 10px 14px 14px; border-top: 1px solid var(--gray-100);
+      display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+    }
+    .ai-input-row { display: flex; gap: 8px; align-items: flex-end; }
+    .ai-textarea {
+      flex: 1; padding: 9px 12px; border: 1.5px solid var(--gray-300);
+      border-radius: 10px; font-size: 13px; font-family: inherit;
+      color: var(--gray-900); resize: none; outline: none; line-height: 1.5;
+      max-height: 100px; overflow-y: auto;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .ai-textarea:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.12); }
+    .ai-send-btn {
+      width: 40px; height: 40px; border: none; border-radius: 10px; cursor: pointer;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff; font-size: 16px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 10px rgba(102,126,234,.4);
+      transition: transform .18s, box-shadow .18s;
+    }
+    .ai-send-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(102,126,234,.55); }
+    .ai-send-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* AI 调整结果卡片 */
+    .ai-result-card {
+      background: linear-gradient(135deg, #f5f3ff, #fdf4ff);
+      border: 1.5px solid #c4b5fd; border-radius: 12px;
+      padding: 12px 14px; margin: 0 14px 10px; animation: fadeSlideIn .3s ease;
+    }
+    .ai-result-title { font-size: 12px; font-weight: 700; color: #5b21b6; margin-bottom: 8px; }
+    .ai-result-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .ai-apply-btn {
+      padding: 7px 16px; border: none; border-radius: 8px; cursor: pointer;
+      font-size: 12px; font-weight: 700; font-family: inherit;
+      transition: all .18s;
+    }
+    .ai-apply-btn.primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff; box-shadow: 0 2px 10px rgba(102,126,234,.35);
+    }
+    .ai-apply-btn.primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .ai-apply-btn.secondary {
+      background: var(--gray-100); color: var(--gray-700);
+      border: 1.5px solid var(--gray-300);
+    }
+    .ai-apply-btn.secondary:hover { background: var(--gray-200); }
+
+    /* AI 变更详情列表 */
+    .ai-change-list { display: flex; flex-direction: column; gap: 5px; }
+    .ai-change-item {
+      display: flex; align-items: flex-start; gap: 7px;
+      font-size: 12px; color: var(--gray-700); line-height: 1.5;
+    }
+    .ai-change-icon { flex-shrink: 0; font-size: 13px; margin-top: 1px; }
+
+    /* 欢迎卡 */
+    .ai-welcome {
+      background: linear-gradient(135deg, #f5f3ff, #ede9fe);
+      border: 1.5px solid #c4b5fd; border-radius: 12px; padding: 14px;
+      margin: 4px 0;
+    }
+    .ai-welcome-title { font-size: 13px; font-weight: 700; color: #5b21b6; margin-bottom: 8px; }
+    .ai-welcome-list { display: flex; flex-direction: column; gap: 4px; }
+    .ai-welcome-item { font-size: 11.5px; color: #4c1d95; line-height: 1.5; }
+
+    /* 状态提示 */
+    .ai-status-tip {
+      font-size: 11px; color: var(--gray-400); text-align: center;
+      padding: 6px 14px; display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+
+    /* ══════════════════════════════════════════════════════
+       AI 智能行程助手 · 悬浮抽屉对话框  (磨砂玻璃质感)
+    ══════════════════════════════════════════════════════ */
+    #ai-fab {
+      position: sticky; bottom: 0; left: 0; right: 0; z-index: 200;
+      margin: 0 -14px; padding: 10px 14px 16px;
+      background: linear-gradient(to top,#fff 60%,rgba(255,255,255,0));
+      display: none; pointer-events: none;
+    }
+    #ai-fab.visible { display: block; pointer-events: all; }
+    #ai-fab-btn {
+      width: 100%; padding: 13px 0;
+      background: linear-gradient(135deg, #667eea 0%, #38B2AC 100%);
+      color: #fff; border: none; border-radius: 14px;
+      font-size: 14px; font-weight: 700; letter-spacing: .6px;
+      cursor: pointer; font-family: inherit;
+      box-shadow: 0 4px 22px rgba(56,178,172,.45);
+      display: flex; align-items: center; justify-content: center; gap: 9px;
+      transition: transform .18s, box-shadow .18s;
+    }
+    #ai-fab-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 30px rgba(56,178,172,.6); }
+    .fab-pulse {
+      width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .8;
+      animation: fabPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes fabPulse { 0%,100%{transform:scale(1);opacity:.8} 50%{transform:scale(1.6);opacity:.4} }
+
+    /* 遮罩 */
+    #ai-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(10,37,64,.28);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      z-index: 900;
+    }
+    #ai-overlay.open { display: block; animation: overlayIn .25s ease; }
+    @keyframes overlayIn { from{opacity:0} to{opacity:1} }
+
+    /* 抽屉主体 */
+    #ai-drawer {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: 60vh; max-height: 620px;
+      background: rgba(246,251,255,.97);
+      backdrop-filter: blur(28px) saturate(1.9);
+      -webkit-backdrop-filter: blur(28px) saturate(1.9);
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      box-shadow: 0 -8px 50px rgba(10,37,64,.16), 0 -1px 0 rgba(79,209,197,.4);
+      border-top: 2px solid rgba(79,209,197,.38);
+      z-index: 901; display: flex; flex-direction: column;
+      transform: translateY(102%);
+      transition: transform .4s cubic-bezier(.32,1,.32,1);
+    }
+    #ai-drawer.open { transform: translateY(0); }
+
+    .ai-handle {
+      width: 42px; height: 4px; border-radius: 4px; margin: 11px auto 0;
+      background: linear-gradient(90deg, #4FD1C5, #667eea); opacity: .65; flex-shrink: 0;
+    }
+
+    /* 标题栏 */
+    .ai-dh {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px 9px; flex-shrink: 0;
+      border-bottom: 1px solid rgba(79,209,197,.2);
+    }
+    .ai-dh-ava {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg,#667eea,#4FD1C5);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; box-shadow: 0 2px 12px rgba(102,126,234,.35); flex-shrink: 0;
+    }
+    .ai-dh-info { flex: 1; }
+    .ai-dh-name { font-size: 14px; font-weight: 800; color: #0a2540; line-height: 1.3; }
+    .ai-dh-sub  {
+      font-size: 10.5px; color: #38B2AC; font-weight: 600;
+      display: flex; align-items: center; gap: 4px; margin-top: 2px;
+    }
+    .ai-dot-live {
+      width: 6px; height: 6px; border-radius: 50%; background: #4FD1C5;
+      animation: fabPulse 2s ease-in-out infinite;
+    }
+    .ai-dh-tag {
+      font-size: 9.5px; font-weight: 800; color: #fff; letter-spacing: .6px;
+      background: linear-gradient(90deg,#38B2AC,#4FD1C5); padding: 2px 9px; border-radius: 20px;
+    }
+    .ai-dh-close {
+      width: 28px; height: 28px; border: none; background: rgba(100,116,139,.1);
+      border-radius: 8px; color: #64748b; font-size: 14px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s, color .15s;
+    }
+    .ai-dh-close:hover { background: #fee2e2; color: #ef4444; }
+
+    /* 对话区 */
+    .ai-dc {
+      flex: 1; overflow-y: auto; padding: 12px 14px 8px;
+      display: flex; flex-direction: column; gap: 10px; min-height: 0;
+    }
+    .ai-dc::-webkit-scrollbar { width: 3px; }
+    .ai-dc::-webkit-scrollbar-thumb { background: rgba(79,209,197,.4); border-radius: 4px; }
+
+    /* 气泡 */
+    .aib { display: flex; gap: 8px; align-items: flex-start; animation: fadeIn .22s ease; }
+    .aib.user { flex-direction: row-reverse; }
+    .aib-av {
+      width: 27px; height: 27px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .aib-av.bot  { background: linear-gradient(135deg,#667eea,#4FD1C5); color:#fff; box-shadow:0 2px 8px rgba(102,126,234,.3); }
+    .aib-av.user { background: linear-gradient(135deg,#38B2AC,#4FD1C5); color:#fff; }
+    .aib-msg {
+      max-width: 84%; padding: 9px 13px; border-radius: 14px;
+      font-size: 12.5px; line-height: 1.7; word-break: break-word;
+    }
+    .aib.bot  .aib-msg {
+      background: rgba(255,255,255,.94); color: #0f2744;
+      border: 1px solid rgba(79,209,197,.25); border-radius: 4px 14px 14px 14px;
+      box-shadow: 0 2px 10px rgba(79,209,197,.09);
+    }
+    .aib.user .aib-msg {
+      background: linear-gradient(135deg,#38B2AC,#4FD1C5); color: #fff;
+      border-radius: 14px 4px 14px 14px; box-shadow: 0 2px 10px rgba(56,178,172,.3);
+    }
+
+    /* 思考点 */
+    .aib-thinking { display:flex; align-items:center; gap:4px; padding:8px 12px; }
+    .aib-dot {
+      width:7px; height:7px; border-radius:50%;
+      background: linear-gradient(135deg,#4FD1C5,#667eea);
+      animation: aibDot 1.2s ease-in-out infinite;
+    }
+    .aib-dot:nth-child(2){animation-delay:.2s}
+    .aib-dot:nth-child(3){animation-delay:.4s}
+    @keyframes aibDot{0%,80%,100%{transform:scale(.7);opacity:.5}40%{transform:scale(1);opacity:1}}
+
+    /* 快捷指令条 */
+    .ai-chips {
+      padding: 6px 14px 4px; display:flex; flex-wrap:nowrap;
+      gap:6px; overflow-x:auto; flex-shrink:0;
+    }
+    .ai-chips::-webkit-scrollbar { display:none; }
+    .aicp {
+      white-space:nowrap; font-size:11px; font-weight:600;
+      padding:4px 12px; border-radius:20px; cursor:pointer;
+      border:1.5px solid; transition:all .16s; font-family:inherit; flex-shrink:0;
+    }
+    .aicp.t { border-color:#4FD1C5; color:#0f766e; background:rgba(79,209,197,.08); }
+    .aicp.t:hover { background:rgba(79,209,197,.2); }
+    .aicp.b { border-color:#667eea; color:#4338ca; background:rgba(102,126,234,.08); }
+    .aicp.b:hover { background:rgba(102,126,234,.18); }
+    .aicp.a { border-color:#f59e0b; color:#92400e; background:rgba(245,158,11,.08); }
+    .aicp.a:hover { background:rgba(245,158,11,.18); }
+    .aicp.g { border-color:#22c55e; color:#15803d; background:rgba(34,197,94,.08); }
+    .aicp.g:hover { background:rgba(34,197,94,.18); }
+
+    /* 输入区 */
+    .ai-di {
+      padding:8px 12px 16px; border-top:1px solid rgba(79,209,197,.16);
+      display:flex; flex-direction:column; gap:6px; flex-shrink:0;
+    }
+    .ai-st {
+      font-size:10.5px; color:rgba(56,178,172,.9); text-align:center;
+      display:flex; align-items:center; justify-content:center; gap:4px; padding:2px 0;
+    }
+    .ai-dr { display:flex; gap:8px; align-items:flex-end; }
+    .ai-ta {
+      flex:1; padding:9px 12px; font-size:13px; font-family:inherit; color:#0f2744;
+      border:1.5px solid rgba(79,209,197,.45); border-radius:12px;
+      resize:none; outline:none; line-height:1.5; max-height:80px; overflow-y:auto;
+      background:rgba(255,255,255,.92);
+      transition:border-color .2s, box-shadow .2s;
+    }
+    .ai-ta:focus { border-color:#4FD1C5; box-shadow:0 0 0 3px rgba(79,209,197,.18); }
+    .ai-sb {
+      width:40px; height:40px; border:none; border-radius:12px; cursor:pointer;
+      background:linear-gradient(135deg,#38B2AC,#4FD1C5); color:#fff; font-size:16px;
+      display:flex; align-items:center; justify-content:center; flex-shrink:0;
+      box-shadow:0 2px 10px rgba(56,178,172,.4); transition:transform .18s, box-shadow .18s;
+    }
+    .ai-sb:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 4px 16px rgba(56,178,172,.55); }
+    .ai-sb:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* 应用卡片 */
+    .ai-act-card {
+      background:linear-gradient(135deg,rgba(79,209,197,.1),rgba(102,126,234,.08));
+      border:1.5px solid rgba(79,209,197,.4); border-radius:13px;
+      padding:12px 14px; animation:fadeSlideIn .3s ease;
+    }
+    .ai-act-title { font-size:12px; font-weight:800; color:#0f766e; margin-bottom:8px; }
+    .ai-act-item { display:flex; gap:7px; font-size:11.5px; color:#1e3a5f; line-height:1.5; margin-bottom:4px; }
+    .ai-act-btns { display:flex; gap:7px; margin-top:9px; flex-wrap:wrap; }
+    .ai-ap {
+      padding:7px 16px; border:none; border-radius:9px; cursor:pointer;
+      font-size:12px; font-weight:700; font-family:inherit;
+      background:linear-gradient(135deg,#38B2AC,#4FD1C5); color:#fff;
+      box-shadow:0 2px 10px rgba(56,178,172,.35); transition:all .18s;
+    }
+    .ai-ap:hover { filter:brightness(1.08); transform:translateY(-1px); }
+    .ai-as {
+      padding:7px 13px; border:1.5px solid var(--gray-300); border-radius:9px;
+      cursor:pointer; font-size:12px; font-weight:600; font-family:inherit;
+      background:var(--gray-100); color:var(--gray-700); transition:all .18s;
+    }
+    .ai-as:hover { background:var(--gray-200); }
+
+    /* 欢迎卡 */
+    .ai-wc {
+      background:linear-gradient(135deg,rgba(79,209,197,.09),rgba(102,126,234,.06));
+      border:1px solid rgba(79,209,197,.3); border-radius:13px; padding:13px;
+    }
+    .ai-wc-t { font-size:13px; font-weight:800; color:#0f766e; margin-bottom:9px; }
+    .ai-wc-i { font-size:11.5px; color:#1e3a5f; line-height:1.7; padding:1px 0; }
+
+
+    /* AI-first entry: generated destinations are confirmed before entering the existing DP solver */
+    .ai-first-hero {
+      margin-bottom: 14px; padding: 15px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(56,178,172,.14), rgba(102,126,234,.10));
+      border: 1px solid rgba(56,178,172,.34);
+    }
+    .ai-first-title { font-size: 14px; font-weight: 800; color: #0f766e; margin-bottom: 6px; }
+    .ai-first-desc { font-size: 12px; line-height: 1.55; color: #334155; margin-bottom: 11px; }
+    .ai-first-btn {
+      width: 100%; border: none; border-radius: 10px; padding: 10px 12px; cursor: pointer;
+      font: 700 13px inherit; color: white;
+      background: linear-gradient(135deg,#38B2AC,#4FD1C5);
+      box-shadow: 0 3px 12px rgba(56,178,172,.30);
+    }
+    .ai-first-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .manual-divider {
+      display:flex; align-items:center; gap:8px; margin:2px 0 14px;
+      font-size:11px; color:var(--gray-400); font-weight:600;
+    }
+    .manual-divider:before, .manual-divider:after { content:''; flex:1; height:1px; background:var(--gray-200); }
+    .ai-candidate-list { display:flex; flex-direction:column; gap:7px; margin:8px 0 4px; }
+    .ai-candidate-item {
+      display:grid; grid-template-columns:20px 1fr; gap:9px; align-items:flex-start; padding:9px 10px; border-radius:10px;
+      background:#f8fafc; border:1px solid #e2e8f0; color:#1e3a5f;
+    }
+    .ai-candidate-check {
+      width:18px; height:18px; margin-top:1px; accent-color:#14b8a6; cursor:pointer;
+    }
+    .ai-candidate-name-row { display:flex; align-items:center; gap:7px; margin-bottom:2px; }
+    .ai-candidate-num {
+      width:20px; height:20px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+      background:#ccfbf1; color:#0f766e; font-size:11px; font-weight:800;
+    }
+    .ai-candidate-name { font-size:12px; font-weight:750; line-height:1.35; }
+    .ai-candidate-meta { font-size:11px; color:#64748b; line-height:1.45; margin-top:2px; }
+    .ai-candidate-feature { font-size:11px; color:#334155; line-height:1.5; margin-top:4px; }
+    .ai-candidate-feature b { color:#0f766e; }
+    .ai-resolve-note { font-size:11px; color:#64748b; margin:7px 0 0; line-height:1.45; }
+
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="logo-row">
+        <div class="logo-icon">🗺️</div>
+        <div class="logo-text">智旅导航</div>
+      </div>
+      <div class="logo-sub">SMART TRAVEL ROUTE PLANNER</div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="planner" onclick="switchTab('planner')">📍 路线规划</button>
+      <button class="tab-btn" data-tab="schedule" onclick="switchTab('schedule')">📋 行程详情</button>
+    </div>
+
+    <!-- TAB: Planner -->
+    <div id="panel-planner" class="tab-panel active">
+      <div class="ai-first-hero">
+        <div class="ai-first-title">✨ 先让 AI 为你挑选目的地</div>
+        <div class="ai-first-desc">描述城市、出发地、时间与偏好。AI 会生成候选景点；确认后系统自动录入地点，并由原有最优路径算法计算路线。</div>
+        <button class="ai-first-btn" onclick="openAiDrawer()">和 AI 对话生成行程</button>
+      </div>
+      <div class="manual-divider">或手动编辑行程</div>
+      <div class="input-group">
+        <div class="section-label">🟢 出发地点</div>
+        <div class="autocomplete-wrap" id="start-wrap">
+          <div class="input-wrap">
+            <span class="input-icon">🔍</span>
+            <input type="text" id="start-input" placeholder="搜索出发地点..." autocomplete="off"
+              oninput="onPoiInput(this,'start-ac-list','start')"
+              onblur="delayHideAC('start-ac-list')" />
+          </div>
+          <div class="autocomplete-list" id="start-ac-list"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+          <button onclick="locateMe()" style="display:flex;align-items:center;gap:5px;padding:6px 10px;border:1.5px solid var(--blue-300);border-radius:6px;background:var(--blue-50);color:var(--blue-600);font-size:12px;cursor:pointer;font-family:inherit;font-weight:500;">
+            📡 使用我的位置
+          </button>
+          <span id="start-coord-badge" style="font-size:11px;color:var(--gray-400);"></span>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="input-group">
+        <div class="section-label">📌 途经景点</div>
+        <div class="dest-list" id="dest-list"></div>
+        <button class="btn-add-dest" onclick="addDestination()">
+          <span style="font-size:16px;">＋</span> 添加途经地点
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="input-group">
+        <div class="section-label">⚙️ 规划参数</div>
+        <div class="settings-grid">
+          <div class="input-group">
+            <div class="dest-meta-label" style="font-size:11px;color:var(--gray-500);">出发时间</div>
+            <div class="input-wrap">
+              <span class="input-icon">🕐</span>
+              <input type="text" id="departure-time" value="09:00" placeholder="09:00" />
+            </div>
+          </div>
+          <div class="input-group">
+            <div class="dest-meta-label" style="font-size:11px;color:var(--gray-500);">出行方式</div>
+            <div class="input-wrap">
+              <span class="input-icon">🚶</span>
+              <select id="travel-mode" class="no-icon" style="padding-left:34px;">
+                <option value="walking">步行</option>
+                <option value="driving">驾车</option>
+                <option value="bicycling">骑行</option>
+                <option value="transit">公交</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <div class="dest-meta-label" style="font-size:11px;color:var(--gray-500);">优化目标</div>
+            <div class="input-wrap">
+              <span class="input-icon">🎯</span>
+              <select id="opt-target" class="no-icon" style="padding-left:34px;">
+                <option value="time">最短时间</option>
+                <option value="distance">最短距离</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <div class="dest-meta-label" style="font-size:11px;color:var(--gray-500);">速度 (km/h)</div>
+            <div class="input-wrap">
+              <span class="input-icon">⚡</span>
+              <input type="number" id="speed-input" value="5" min="1" max="120" />
+            </div>
+          </div>
+        </div>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="return-toggle" checked />
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="toggle-label">规划返回起点路线</span>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <button class="btn-plan" id="plan-btn" onclick="planRoute()">
+        <span id="plan-btn-icon">🚀</span>
+        <span id="plan-btn-text">一键规划最优路线</span>
+      </button>
+      <div class="help-tip">
+        💡 支持最多 10 个途经点，TSPTW 动态规划求解最优顺序；设置游览时长后自动生成景点详细攻略。
+      </div>
+    </div>
+
+    <!-- TAB: Schedule -->
+    <div id="panel-schedule" class="tab-panel">
+      <div id="schedule-content">
+        <div class="empty-state">
+          <div class="es-icon">🗓️</div>
+          <div class="es-text">完成路线规划后，<br/>行程详情将显示在这里</div>
+        </div>
+      </div>
+      <!-- AI 一键优化浮动按钮 -->
+      <div id="ai-fab">
+        <button id="ai-fab-btn" onclick="openAiDrawer()">
+          <div class="fab-pulse"></div>
+          ✨ AI 智能优化行程
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <div id="map-container">
+    <div id="map"></div>
+    <div id="map-toolbar">
+      <button class="map-tool-btn" title="定位我的位置" onclick="locateMe()">📡</button>
+      <button class="map-tool-btn" title="清除路线" onclick="clearRoute()">🗑️</button>
+      <button class="map-tool-btn" title="适应所有标记" onclick="fitAllMarkers()">⊞</button>
+    </div>
+    <div id="map-info-chip"></div>
+  </div>
+</div>
+<div id="toast-container"></div>
+
+<script>
+  window._AMapSecurityConfig = { securityJsCode: 'b42f4d0f13cb711c4414fa022bd8fafb' };
+</script>
+<script src="https://webapi.amap.com/maps?v=2.0&key=983bac76d802e297528af242df5892f1&plugin=AMap.Geolocation,AMap.PlaceSearch,AMap.Scale,AMap.Walking,AMap.Driving,AMap.Riding,AMap.Transfer"></script>
+<script>
+/* ============================================================
+   State
+============================================================ */
+let map = null;
+let destinations = [];
+let startPoint = null;
+let planResult = null;
+let markers = [];
+let routePolylines = [];
+let destIdCounter = 0;
+
+const DAY_START = 0.0;
+const DAY_END   = 24.0;
+
+/* ============================================================
+   Init Map
+============================================================ */
+function initMap() {
+  map = new AMap.Map('map', {
+    zoom: 12, center: [116.397428, 39.90923],
+    mapStyle: 'amap://styles/normal', resizeEnable: true,
+  });
+  map.addControl(new AMap.Scale({ position: 'LB' }));
+  map.on('click', onMapClick);
+  addDestination();
+  showToast('高德地图加载成功 🎉', 'success');
+}
+
+function onMapClick(e) {
+  const { lng, lat } = e.lnglat;
+  if (!startPoint) {
+    setStartPoint({ name: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, lng, lat });
+    showToast('已设置出发地点', 'info');
+  }
+}
+
+function locateMe() {
+  AMap.plugin('AMap.Geolocation', () => {
+    const geo = new AMap.Geolocation({
+      enableHighAccuracy: true, timeout: 10000,
+      buttonPosition: 'RB', buttonOffset: new AMap.Pixel(10, 20),
+      zoomToAccuracy: true, GeoLocationFirst: true
+    });
+    geo.getCurrentPosition((status, result) => {
+      if (status === 'complete') {
+        const { lng, lat } = result.position;
+        const addr = result.formattedAddress || '我的位置';
+        setStartPoint({ name: addr, lng, lat });
+        map.setCenter([lng, lat]);
+        showToast('定位成功：' + addr, 'success');
+      } else {
+        showToast('定位失败，请手动输入地址', 'error');
+      }
+    });
+  });
+}
+
+function setStartPoint(pt) {
+  startPoint = pt;
+  document.getElementById('start-input').value = pt.name;
+  document.getElementById('start-coord-badge').textContent = `📍 ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}`;
+  renderStartMarker();
+}
+
+function renderStartMarker() {
+  markers.filter(m => m._isStart).forEach(m => m.remove());
+  markers = markers.filter(m => !m._isStart);
+  if (!startPoint) return;
+  const marker = new AMap.Marker({
+    position: [startPoint.lng, startPoint.lat], title: startPoint.name,
+    icon: new AMap.Icon({ size: new AMap.Size(28,28), image: 'https://webapi.amap.com/theme/v1.3/markers/n/start.png', imageSize: new AMap.Size(28,28) }),
+    zIndex: 110, map
+  });
+  marker._isStart = true;
+  markers.push(marker);
+}
+
+/* ============================================================
+   POI Search
+============================================================ */
+let acTimers = {};
+function onPoiInput(input, listId, context) {
+  clearTimeout(acTimers[context]);
+  const q = input.value.trim();
+  if (q.length < 1) { hideAC(listId); return; }
+  acTimers[context] = setTimeout(() => searchPOI(q, listId, context), 400);
+}
+function searchPOI(query, listId, context) {
+  AMap.plugin('AMap.PlaceSearch', () => {
+    const ps = new AMap.PlaceSearch({ pageSize: 8, city: '全国' });
+    ps.search(query, (status, result) => {
+      if (status !== 'complete' || !result.poiList || !result.poiList.pois.length) { hideAC(listId); return; }
+      renderAC(result.poiList.pois, listId, context);
+    });
+  });
+}
+function renderAC(pois, listId, context) {
+  const list = document.getElementById(listId);
+  list.innerHTML = '';
+  pois.slice(0, 8).forEach(poi => {
+    const item = document.createElement('div');
+    item.className = 'autocomplete-item';
+    item.innerHTML = `<div class="item-name">${poi.name}</div><div class="item-addr">${poi.address || poi.cityname || ''}</div>`;
+    item.onmousedown = () => selectPOI(poi, context, listId);
+    list.appendChild(item);
+  });
+  list.classList.add('open');
+}
+function delayHideAC(listId) { setTimeout(() => hideAC(listId), 200); }
+function hideAC(listId) { const el = document.getElementById(listId); if (el) el.classList.remove('open'); }
+
+/* ============================================================
+   景点开放时间数据库
+============================================================ */
+// 景点开放时间数据库（2026年5月 权威来源核实）
+// 数据来源：故宫官网dpm.org.cn、北京旅游网visitbeijing.com.cn、
+//           九寨沟官网jiuzhai.com、成都熊猫基地官网、hopetrip等
+const SPOT_HOURS_DB = [
+  // ── 北京 ──────────────────────────────────────────────────
+  // 来源: 故宫官网 dpm.org.cn（2026年4月公告）旺季4/1-10/31
+  { keys: ['故宫','紫禁城','故宫博物院'],
+    open: 8.5,  close: 17.0,
+    note: '旺季8:30开馆/16:00停止入馆/17:00闭馆；周一全天闭馆（法定节假日除外）' },
+  // 来源: hopetrip 2026北京景点预约
+  { keys: ['天安门广场','天安门'],
+    open: 5.0,  close: 22.0,
+    note: '全年5:00-22:00免费开放；看升旗需提前预约' },
+  // 来源: 北京旅游网 visitbeijing.com.cn 旺季
+  { keys: ['颐和园'],
+    open: 6.5,  close: 19.0,
+    note: '旺季公园大门6:30-19:00；收费景点8:00-17:30；周一局部闭馆' },
+  // 来源: hopetrip 2026北京景点预约
+  { keys: ['八达岭长城','长城'],
+    open: 6.5,  close: 16.5,
+    note: '6:30-16:30；旺季40元/人；须提前15天预约' },
+  // 来源: 北京旅游网 旺季景点
+  { keys: ['天坛','天坛公园'],
+    open: 6.5,  close: 22.0,
+    note: '公园大门6:30-22:00；祈年殿等景点8:00-18:00（16:30停止入场）' },
+  // 来源: hopetrip 圆明园旺季
+  { keys: ['圆明园'],
+    open: 7.0,  close: 21.0,
+    note: '7:00-21:00；旺季通票25元/人' },
+  // 来源: hopetrip 国家博物馆
+  { keys: ['国家博物馆','中国国家博物馆'],
+    open: 9.0,  close: 17.5,
+    note: '9:00-17:30（17:00停止入馆）；免费；周一闭馆' },
+  // 来源: hopetrip 雍和宫
+  { keys: ['雍和宫'],
+    open: 9.0,  close: 16.0,
+    note: '9:00-16:00；25元/人；须提前9天预约' },
+  // 来源: hopetrip 恭王府
+  { keys: ['恭王府'],
+    open: 8.5,  close: 17.0,
+    note: '8:30-17:00；40元/人；须提前10天预约' },
+  // 来源: hopetrip 毛主席纪念堂
+  { keys: ['毛主席纪念堂','纪念堂'],
+    open: 8.0,  close: 12.0,
+    note: '8:00-12:00；免费；周一闭馆；须提前6天预约' },
+  // 来源: 北京旅游网 北海公园旺季
+  { keys: ['北海公园','北海'],
+    open: 6.0,  close: 21.0,
+    note: '6:00开园，21:00停止入园；旺季10元/人；须提前7天预约' },
+  // 来源: hopetrip 鸟巢
+  { keys: ['鸟巢','国家体育场'],
+    open: 10.0, close: 22.0,
+    note: '10:00-22:00；100元/人；无需预约' },
+  // 来源: hopetrip 水立方
+  { keys: ['水立方','国家游泳中心'],
+    open: 9.0,  close: 21.5,
+    note: '9:00-21:30；30元/人；无需预约' },
+  // 来源: hopetrip 北京大学
+  { keys: ['北京大学','北大'],
+    open: 8.0,  close: 16.0,
+    note: '上午8:00-11:00；下午13:00-16:00；须提前7天预约' },
+  { keys: ['北京环球','环球影城'],
+    open: 10.0, close: 20.0,
+    note: '平日10:00-20:00；节假日延至22:00' },
+  { keys: ['北京动物园'],
+    open: 7.5,  close: 19.0,
+    note: '旺季7:30-19:00' },
+  { keys: ['香山公园','香山'],
+    open: 6.0,  close: 18.0,
+    note: '旺季6:00-18:00' },
+
+  // ── 上海 ──────────────────────────────────────────────────
+  { keys: ['东方明珠'],
+    open: 8.0,  close: 21.5,
+    note: '8:00-21:30；建议傍晚入场欣赏夜景' },
+  { keys: ['上海迪士尼','迪士尼乐园'],
+    open: 9.0,  close: 21.0,
+    note: '平日9:00-21:00；节假日延长至22:00' },
+  { keys: ['外滩'],
+    open: 0.0,  close: 24.0,
+    note: '全天开放，免费；夜间灯光秀最佳' },
+  { keys: ['豫园'],
+    open: 8.833, close: 17.5,
+    note: '8:50-17:30（17:00停止购票）；40元/人' },
+  { keys: ['上海博物馆'],
+    open: 9.0,  close: 17.0,
+    note: '9:00-17:00（16:00停止入馆）；免费；周一闭馆' },
+  { keys: ['上海野生动物园'],
+    open: 8.0,  close: 17.0,
+    note: '8:00-17:00；旺季165元/人' },
+
+  // ── 浙江 ──────────────────────────────────────────────────
+  { keys: ['西湖'],
+    open: 0.0,  close: 24.0,
+    note: '西湖景区全天免费开放；各付费景点7:00-18:00' },
+  { keys: ['灵隐寺'],
+    open: 7.0,  close: 18.167,
+    note: '7:00-18:10；30元/人（含飞来峰）' },
+  { keys: ['宋城'],
+    open: 9.0,  close: 21.5,
+    note: '9:00-21:30' },
+  { keys: ['乌镇'],
+    open: 7.0,  close: 21.0,
+    note: '东栅7:00-18:00；西栅9:00-21:00' },
+
+  // ── 陕西 ──────────────────────────────────────────────────
+  // 来源: GetYourGuide & 携程 2026西安景点信息
+  { keys: ['兵马俑','秦始皇','秦兵马俑','秦始皇帝陵'],
+    open: 8.5,  close: 18.5,
+    note: '旺季(3/16-11/15) 8:30-18:30（18:00停止入场）' },
+  { keys: ['大雁塔','大慈恩寺'],
+    open: 8.0,  close: 19.0,
+    note: '8:00-19:00（寺院8:00-17:00）；大雁塔广场全天免费' },
+  { keys: ['华清宫','华清池'],
+    open: 7.0,  close: 19.0,
+    note: '7:00-19:00；旺季150元/人' },
+  { keys: ['城墙','西安城墙','明城墙'],
+    open: 8.0,  close: 22.0,
+    note: '8:00-22:00；旺季54元（含自行车）' },
+  { keys: ['钟楼','鼓楼'],
+    open: 8.0,  close: 21.5,
+    note: '8:00-21:30（夜间延长）' },
+  { keys: ['碑林','西安碑林'],
+    open: 8.0,  close: 18.0,
+    note: '8:00-18:00（17:00停止入场）' },
+  { keys: ['龙门石窟'],
+    open: 7.0,  close: 19.0,
+    note: '旺季7:00-19:00（18:00停止入场）' },
+
+  // ── 四川 ──────────────────────────────────────────────────
+  // 来源: 成都大熊猫繁育研究基地官网 m.panda.org.cn
+  { keys: ['大熊猫基地','熊猫基地','成都大熊猫繁育','大熊猫繁育'],
+    open: 7.5,  close: 18.0,
+    note: '3-10月上午票7:30-12:00/下午票12:00-17:00；17:30清园；55元/人' },
+  { keys: ['宽窄巷子'],
+    open: 0.0,  close: 24.0,
+    note: '古巷全天开放，免费；商铺9:00-22:00' },
+  { keys: ['都江堰'],
+    open: 8.0,  close: 18.0,
+    note: '旺季8:00-18:00；80元/人' },
+  { keys: ['峨眉山'],
+    open: 6.0,  close: 18.0,
+    note: '6:00-18:00（索道另行购票）；旺季160元/人' },
+  // 来源: 澎湃新闻 2026四川景区公告
+  { keys: ['乐山大佛'],
+    open: 7.5,  close: 18.5,
+    note: '旺季7:30-18:30（18:00停止售票）；旺季80元/人' },
+
+  // ── 重庆 ──────────────────────────────────────────────────
+  { keys: ['洪崖洞'],
+    open: 10.0, close: 23.0,
+    note: '10:00-23:00；免费参观，夜景最佳' },
+  { keys: ['磁器口'],
+    open: 8.0,  close: 22.0,
+    note: '8:00-22:00；免费进入，商铺自行营业' },
+
+  // ── 广东 ──────────────────────────────────────────────────
+  { keys: ['广州塔','小蛮腰'],
+    open: 10.0, close: 22.5,
+    note: '10:00-22:30；观光票108元/人' },
+  { keys: ['长隆'],
+    open: 9.0,  close: 21.0,
+    note: '9:00-21:00；节假日延至22:00' },
+  { keys: ['世界之窗'],
+    open: 9.0,  close: 22.5,
+    note: '9:00-22:30（21:30停止售票）' },
+
+  // ── 广西 ──────────────────────────────────────────────────
+  { keys: ['漓江','桂林漓江'],
+    open: 7.0,  close: 18.0,
+    note: '漂流班船7:00-18:00出发；212元起' },
+  { keys: ['象鼻山'],
+    open: 7.5,  close: 18.5,
+    note: '7:30-18:30；旺季75元/人' },
+  { keys: ['阳朔西街'],
+    open: 0.0,  close: 24.0,
+    note: '全天开放，夜间最热闹' },
+
+  // ── 云南 ──────────────────────────────────────────────────
+  { keys: ['丽江古城'],
+    open: 0.0,  close: 24.0,
+    note: '古城全天开放；建议晚上游览体验夜生活' },
+  { keys: ['玉龙雪山'],
+    open: 7.0,  close: 16.0,
+    note: '7:00-16:00（最晚14:00前进入）；大索道另购票' },
+  { keys: ['大理古城'],
+    open: 0.0,  close: 24.0,
+    note: '古城全天免费开放；各景点8:00-18:00' },
+  { keys: ['西双版纳','西双版纳热带植物园'],
+    open: 7.5,  close: 18.0,
+    note: '7:30-18:00；热带植物园80元/人' },
+  { keys: ['石林'],
+    open: 7.5,  close: 18.0,
+    note: '7:30-18:00；旺季175元/人' },
+
+  // ── 安徽 ──────────────────────────────────────────────────
+  // 来源: trip.com 2026黄山攻略
+  { keys: ['黄山'],
+    open: 6.5,  close: 17.0,
+    note: '旺季(4/1-11/30) 6:30-17:00（16:00停止售票）；旺季190元/人' },
+  { keys: ['宏村'],
+    open: 8.0,  close: 17.0,
+    note: '8:00-17:00；旺季104元/人' },
+  { keys: ['西递'],
+    open: 7.5,  close: 18.0,
+    note: '7:30-18:00；旺季104元/人' },
+
+  // ── 海南 ──────────────────────────────────────────────────
+  { keys: ['天涯海角'],
+    open: 7.0,  close: 19.0,
+    note: '7:00-19:00（18:30停止售票）；88元/人' },
+  { keys: ['南山寺','南山文化旅游区'],
+    open: 8.0,  close: 17.5,
+    note: '8:00-17:30；旺季150元/人' },
+
+  // ── 湖南 ──────────────────────────────────────────────────
+  // 来源: trip.com 张家界 2026
+  { keys: ['张家界','武陵源'],
+    open: 7.0,  close: 18.0,
+    note: '7:00-18:00（17:00停止进入景区）；旺季248元/人' },
+  { keys: ['天门山'],
+    open: 8.0,  close: 17.0,
+    note: '8:00-17:00（16:00停止发售索道票）；旺季258元/人' },
+  { keys: ['凤凰古城'],
+    open: 6.0,  close: 24.0,
+    note: '古城全天可逛；景点8:00-17:30；夜晚最美' },
+
+  // ── 四川·九寨 ──────────────────────────────────────────────
+  // 来源: 九寨沟官网 jiuzhai.com & 成都本地宝（2026年4月起旺季）
+  { keys: ['九寨沟'],
+    open: 8.0,  close: 18.0,
+    note: '旺季(4/1起) 8:00-14:00入园（14:00后停止接待）；18:00闭园；严格限流，须提前预约' },
+  { keys: ['黄龙'],
+    open: 9.0,  close: 15.5,
+    note: '9:00-15:30（高原景区，提早关闭）；旺季200元/人' },
+
+  // ── 湖北 ──────────────────────────────────────────────────
+  { keys: ['黄鹤楼'],
+    open: 7.5,  close: 18.5,
+    note: '7:30-18:30（旺季延至19:30）；80元/人' },
+  { keys: ['东湖'],
+    open: 6.0,  close: 22.0,
+    note: '6:00-22:00；磨山景区另购票' },
+
+  // ── 江苏 ──────────────────────────────────────────────────
+  { keys: ['中山陵'],
+    open: 8.0,  close: 18.0,
+    note: '8:00-18:00（17:00停止上山）；免费；须提前预约' },
+  { keys: ['夫子庙','秦淮河'],
+    open: 8.0,  close: 21.5,
+    note: '景区8:00-21:30；夜间秦淮河游船另购票' },
+  { keys: ['拙政园'],
+    open: 7.5,  close: 17.5,
+    note: '7:30-17:30（17:00停止售票）；旺季90元/人' },
+  { keys: ['周庄'],
+    open: 7.5,  close: 21.5,
+    note: '7:30-21:30；旺季100元/人' },
+  { keys: ['寒山寺'],
+    open: 7.5,  close: 17.0,
+    note: '7:30-17:00；20元/人' },
+
+  // ── 福建 ──────────────────────────────────────────────────
+  { keys: ['鼓浪屿'],
+    open: 0.0,  close: 24.0,
+    note: '岛上全天可游；日光岩等景点8:00-18:00；需提前预约摆渡船票' },
+  { keys: ['南普陀'],
+    open: 5.0,  close: 20.0,
+    note: '5:00-20:00；免费开放' },
+  { keys: ['武夷山'],
+    open: 7.5,  close: 17.5,
+    note: '7:30-17:30；旺季140元/人' },
+];
+
+function matchSpotHours(name) {
+  if (!name) return { open: null, close: null, note: null };
+  const n = name.trim();
+  for (const entry of SPOT_HOURS_DB) {
+    if (entry.keys.some(k => n.includes(k) || k.includes(n))) {
+      return { open: entry.open, close: entry.close, note: entry.note };
+    }
+  }
+  return { open: null, close: null, note: null };
+}
+
+/* ============================================================
+   导航 & 打车
+============================================================ */
+function navigateTo(toLng, toLat, toName, fromLng, fromLat) {
+  const enc = encodeURIComponent;
+  let url;
+  if (fromLng && fromLat) {
+    url = `https://uri.amap.com/navigation?from=${fromLng},${fromLat},出发地&to=${toLng},${toLat},${enc(toName)}&mode=car&callnative=1`;
+  } else {
+    url = `https://uri.amap.com/navigation?to=${toLng},${toLat},${enc(toName)}&mode=car&callnative=1`;
+  }
+  window.open(url, '_blank');
+}
+
+function callTaxi(fromLng, fromLat, fromName, toLng, toLat, toName) {
+  const enc = encodeURIComponent;
+  const url = `https://mobile.amap.com/act/taxi/index.html?sname=${enc(fromName||'我的位置')}&slng=${fromLng||''}&slat=${fromLat||''}&dname=${enc(toName)}&dlng=${toLng}&dlat=${toLat}`;
+  window.open(url, '_blank');
+}
+
+function selectPOI(poi, context, listId) {
+  const loc = poi.location;
+  if (context === 'start') {
+    setStartPoint({ name: poi.name, lng: loc.lng, lat: loc.lat });
+  } else {
+    const dest = destinations.find(d => d.id === context);
+    if (dest) {
+      dest.name = poi.name; dest.lng = loc.lng; dest.lat = loc.lat;
+      const hours = matchSpotHours(poi.name);
+      if (hours.open  !== null && dest.openTime  === null) dest.openTime  = hours.open;
+      if (hours.close !== null && dest.closeTime === null) dest.closeTime = hours.close;
+      const ni = document.getElementById(`dest-name-${context}`);
+      if (ni) ni.value = poi.name;
+      const oi = document.getElementById(`open-${context}`);
+      const ci = document.getElementById(`close-${context}`);
+      if (oi && hours.open  !== null) { oi.value = decimalToHHMM(hours.open);  oi.style.borderColor = 'var(--green)'; }
+      if (ci && hours.close !== null) { ci.value = decimalToHHMM(hours.close); ci.style.borderColor = 'var(--green)'; }
+      if (hours.note) showToast(`⏰ 自动填充：${hours.note}`, 'success', 3500);
+      map.setCenter([loc.lng, loc.lat]);
+    }
+  }
+  hideAC(listId);
+}
+
+/* ============================================================
+   Destination Management
+============================================================ */
+function addDestination() {
+  const id = 'dest_' + (++destIdCounter);
+  destinations.push({ id, name: '', lng: null, lat: null, openTime: null, closeTime: null, visitHour: 2, visitMin: 0 });
+  renderDestList();
+}
+
+function removeDestination(id) {
+  destinations = destinations.filter(d => d.id !== id);
+  renderDestList();
+}
+
+/* 小时选项 0-12 */
+function buildHourOptions(selected) {
+  let html = '';
+  for (let h = 0; h <= 12; h++) {
+    html += `<option value="${h}" ${h === selected ? 'selected' : ''}>${h}小时</option>`;
+  }
+  return html;
+}
+/* 分钟选项 0,30 */
+function buildMinOptions(selected) {
+  return [0, 30].map(m => `<option value="${m}" ${m === selected ? 'selected' : ''}>${m}分钟</option>`).join('');
+}
+
+function renderDestList() {
+  const container = document.getElementById('dest-list');
+  container.innerHTML = '';
+  destinations.forEach((dest, idx) => {
+    const durH = dest.visitHour !== undefined ? dest.visitHour : 2;
+    const durM = dest.visitMin  !== undefined ? dest.visitMin  : 0;
+    const totalMin = durH * 60 + durM;
+    const previewText = totalMin > 0 ? `共${durH > 0 ? durH+'h' : ''}${durM > 0 ? durM+'min' : ''}` : '请设置';
+    const card = document.createElement('div');
+    card.className = 'dest-card';
+    card.id = `card-${dest.id}`;
+    card.innerHTML = `
+      <div class="dest-card-header">
+        <div class="dest-index">${idx + 1}</div>
+        <div class="autocomplete-wrap" style="flex:1;position:relative;">
+          <input type="text" id="dest-name-${dest.id}"
+            class="dest-name-input" placeholder="搜索景点..."
+            value="${dest.name}" autocomplete="off"
+            oninput="onDestInput(this,'${dest.id}')"
+            onblur="delayHideAC('ac-${dest.id}')" />
+          <div class="autocomplete-list" id="ac-${dest.id}"></div>
+        </div>
+        <button class="dest-remove" onclick="removeDestination('${dest.id}')" title="删除">✕</button>
+      </div>
+      <div class="dest-meta">
+        <div class="dest-meta-item">
+          <div class="dest-meta-label">🕐 开放时间</div>
+          <input type="text" id="open-${dest.id}" placeholder="08:00"
+            value="${dest.openTime !== null ? decimalToHHMM(dest.openTime) : ''}"
+            oninput="updateDestTime('${dest.id}','open',this.value)"
+            style="padding:5px 6px;font-size:12px;border-radius:4px;border:1.5px solid var(--gray-300);font-family:inherit;outline:none;width:100%;" />
+        </div>
+        <div class="dest-meta-item">
+          <div class="dest-meta-label">🕕 关闭时间</div>
+          <input type="text" id="close-${dest.id}" placeholder="18:00"
+            value="${dest.closeTime !== null ? decimalToHHMM(dest.closeTime) : ''}"
+            oninput="updateDestTime('${dest.id}','close',this.value)"
+            style="padding:5px 6px;font-size:12px;border-radius:4px;border:1.5px solid var(--gray-300);font-family:inherit;outline:none;width:100%;" />
+        </div>
+      </div>
+      <div class="dur-selector">
+        <span class="dur-label">⏱ 游览时长</span>
+        <div class="dur-fields">
+          <div class="dur-field-group">
+            <select class="dur-select" id="durH-${dest.id}" onchange="updateDestDur('${dest.id}')">
+              ${buildHourOptions(durH)}
+            </select>
+          </div>
+          <div class="dur-field-group">
+            <select class="dur-select" id="durM-${dest.id}" onchange="updateDestDur('${dest.id}')">
+              ${buildMinOptions(durM)}
+            </select>
+          </div>
+        </div>
+        <span class="dur-preview" id="durPreview-${dest.id}">${previewText}</span>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function onDestInput(input, destId) {
+  const dest = destinations.find(d => d.id === destId);
+  if (dest) dest.name = input.value;
+  onPoiInput(input, `ac-${destId}`, destId);
+}
+
+function updateDestTime(destId, type, val) {
+  const dest = destinations.find(d => d.id === destId);
+  if (!dest) return;
+  const dec = hhmmToDecimal(val);
+  if (type === 'open')  dest.openTime  = dec;
+  if (type === 'close') dest.closeTime = dec;
+}
+
+function updateDestDur(destId) {
+  const dest = destinations.find(d => d.id === destId);
+  if (!dest) return;
+  const h = parseInt(document.getElementById('durH-' + destId).value) || 0;
+  const m = parseInt(document.getElementById('durM-' + destId).value) || 0;
+  dest.visitHour = h;
+  dest.visitMin  = m;
+  const total = h * 60 + m;
+  const preview = document.getElementById('durPreview-' + destId);
+  if (preview) {
+    preview.textContent = total > 0 ? `共${h > 0 ? h + 'h' : ''}${m > 0 ? m + 'min' : ''}` : '请设置';
+  }
+}
+
+function getVisitDuration(dest) {
+  const h = dest.visitHour !== undefined ? dest.visitHour : 2;
+  const m = dest.visitMin  !== undefined ? dest.visitMin  : 0;
+  return h + m / 60.0;
+}
+
+/* ============================================================
+   Time Utilities
+============================================================ */
+function hhmmToDecimal(s) {
+  if (!s || !s.includes(':')) return null;
+  const [h, m] = s.split(':').map(Number);
+  if (isNaN(h) || isNaN(m)) return null;
+  return h + m / 60.0;
+}
+function decimalToHHMM(t) {
+  if (t === null || t === undefined) return '';
+  t = Math.max(0, Math.min(24, t));
+  const h = Math.floor(t);
+  const m = Math.round((t - h) * 60);
+  const hh = m === 60 ? h + 1 : h;
+  const mm = m === 60 ? 0 : m;
+  return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+}
+
+/* ============================================================
+   Haversine
+============================================================ */
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371.0;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function buildHaversineMatrix(points, speedKmh) {
+  const n = points.length;
+  const distMatrix = Array.from({length:n}, () => new Array(n).fill(0));
+  const timeMatrix = Array.from({length:n}, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    if (i === j) continue;
+    const d = haversine(points[i].lat, points[i].lng, points[j].lat, points[j].lng);
+    distMatrix[i][j] = d; timeMatrix[i][j] = d / speedKmh;
+  }
+  return { distMatrix, timeMatrix };
+}
+
+/* ============================================================
+   TSPTW Solver
+============================================================ */
+function transitionToPoint(currentTime, fromIdx, toIdx, points, distMatrix, timeMatrix) {
+  const toPoint = points[toIdx];
+  const dist = distMatrix[fromIdx][toIdx];
+  const travelTime = timeMatrix[fromIdx][toIdx];
+  if (!isFinite(dist) || !isFinite(travelTime)) return { feasible: false, leaveTime: Infinity };
+  const arrivalTime = currentTime + travelTime;
+  const openT  = toPoint.openTime  !== null ? toPoint.openTime  : DAY_START;
+  const closeT = toPoint.closeTime !== null ? toPoint.closeTime : DAY_END;
+  const startVisit = Math.max(arrivalTime, openT);
+  const leaveTime  = startVisit + toPoint.visitDuration;
+  if (leaveTime > closeT) return { feasible: false, leaveTime };
+  if (leaveTime > DAY_END) return { feasible: false, leaveTime };
+  return { feasible: true, leaveTime };
+}
+
+function simulateRoute(route, points, distMatrix, timeMatrix, startTime) {
+  let currentTime = startTime;
+  const schedule = [];
+  for (let k = 0; k < route.length - 1; k++) {
+    const fromIdx = route[k]; const toIdx = route[k+1];
+    const toPoint = points[toIdx];
+    const dist = distMatrix[fromIdx][toIdx]; const travelTime = timeMatrix[fromIdx][toIdx];
+    if (!isFinite(dist) || !isFinite(travelTime)) return { feasible: false, endTime: Infinity, schedule };
+    const arrivalTime = currentTime + travelTime;
+    if (toPoint.isStart) {
+      if (arrivalTime > DAY_END) return { feasible: false, endTime: arrivalTime, schedule };
+      schedule.push({ point: toPoint, arrivalTime, startVisitTime: null, leaveTime: arrivalTime, travelTime, waitingTime: 0, distKm: dist, isReturn: true });
+      currentTime = arrivalTime; continue;
+    }
+    const openT  = toPoint.openTime  !== null ? toPoint.openTime  : DAY_START;
+    const closeT = toPoint.closeTime !== null ? toPoint.closeTime : DAY_END;
+    const startVisitTime = Math.max(arrivalTime, openT);
+    const waitingTime = startVisitTime - arrivalTime;
+    const leaveTime   = startVisitTime + toPoint.visitDuration;
+    if (leaveTime > closeT) return { feasible: false, endTime: leaveTime, schedule };
+    if (leaveTime > DAY_END) return { feasible: false, endTime: leaveTime, schedule };
+    schedule.push({ point: toPoint, arrivalTime, startVisitTime, leaveTime, travelTime, waitingTime, distKm: dist, isReturn: false });
+    currentTime = leaveTime;
+  }
+  return { feasible: true, endTime: currentTime, schedule };
+}
+
+function computeTotalDistance(route, distMatrix) {
+  let total = 0;
+  for (let i = 0; i < route.length - 1; i++) {
+    const d = distMatrix[route[i]][route[i+1]];
+    if (!isFinite(d)) return Infinity;
+    total += d;
+  }
+  return total;
+}
+
+function planRouteMinTime(points, distMatrix, timeMatrix, startTime) {
+  const nSelected = points.length - 1;
+  if (nSelected === 0) {
+    const route = [0,0];
+    const { feasible, endTime, schedule } = simulateRoute(route, points, distMatrix, timeMatrix, startTime);
+    if (feasible) return { route, returnTime: endTime, schedule, totalDist: computeTotalDistance(route, distMatrix) };
+    return null;
+  }
+  const fullMask = (1 << nSelected) - 1;
+  const dp = new Map(); const parent = new Map();
+  for (let j = 1; j <= nSelected; j++) {
+    const bit = 1 << (j-1);
+    const { feasible, leaveTime } = transitionToPoint(startTime, 0, j, points, distMatrix, timeMatrix);
+    if (feasible) { dp.set(`${bit},${j}`, leaveTime); parent.set(`${bit},${j}`, '0,0'); }
+  }
+  for (let mask = 1; mask <= fullMask; mask++) {
+    for (let last = 1; last <= nSelected; last++) {
+      const key = `${mask},${last}`; if (!dp.has(key)) continue;
+      const currentTime = dp.get(key);
+      for (let nxt = 1; nxt <= nSelected; nxt++) {
+        const nxtBit = 1 << (nxt-1); if (mask & nxtBit) continue;
+        const newMask = mask | nxtBit;
+        const { feasible, leaveTime } = transitionToPoint(currentTime, last, nxt, points, distMatrix, timeMatrix);
+        if (!feasible) continue;
+        const nk = `${newMask},${nxt}`;
+        if (!dp.has(nk) || leaveTime < dp.get(nk)) { dp.set(nk, leaveTime); parent.set(nk, key); }
+      }
+    }
+  }
+  let bestLast = -1, bestReturn = Infinity;
+  for (let last = 1; last <= nSelected; last++) {
+    const k = `${fullMask},${last}`; if (!dp.has(k)) continue;
+    const leaveTime = dp.get(k); const returnTime = leaveTime + timeMatrix[last][0];
+    if (returnTime <= DAY_END && returnTime < bestReturn) { bestReturn = returnTime; bestLast = last; }
+  }
+  if (bestLast === -1) return null;
+  const mid = []; let mask = fullMask, last = bestLast;
+  while (mask !== 0) {
+    mid.push(last);
+    const prev = parent.get(`${mask},${last}`); const [pm, pl] = prev.split(',').map(Number);
+    mask = pm; last = pl;
+  }
+  mid.reverse();
+  const route = [0, ...mid, 0];
+  const { feasible, endTime, schedule } = simulateRoute(route, points, distMatrix, timeMatrix, startTime);
+  if (!feasible) return null;
+  return { route, returnTime: endTime, schedule, totalDist: computeTotalDistance(route, distMatrix) };
+}
+
+function planRouteMinDistance(points, distMatrix, timeMatrix, startTime) {
+  const nSelected = points.length - 1;
+  if (nSelected === 0) {
+    const route = [0,0];
+    const { feasible, endTime, schedule } = simulateRoute(route, points, distMatrix, timeMatrix, startTime);
+    if (feasible) return { route, returnTime: endTime, schedule, totalDist: computeTotalDistance(route, distMatrix) };
+    return null;
+  }
+  const fullMask = (1 << nSelected) - 1;
+  const stateLabels = new Map(); let labelId = 0; const labels = new Map();
+  function addLabel(stateKey, dist, leaveTime, parentId) {
+    const existing = stateLabels.get(stateKey) || [];
+    for (const eid of existing) {
+      const el = labels.get(eid);
+      if (el.dist <= dist && el.leaveTime <= leaveTime && (el.dist < dist || el.leaveTime < leaveTime)) return null;
+    }
+    const newLabel = { stateKey, dist, leaveTime, parentId };
+    const kept = existing.filter(eid => {
+      const el = labels.get(eid);
+      return !(dist <= el.dist && leaveTime <= el.leaveTime && (dist < el.dist || leaveTime < el.leaveTime));
+    });
+    const id = labelId++; labels.set(id, newLabel); kept.push(id); stateLabels.set(stateKey, kept); return id;
+  }
+  for (let j = 1; j <= nSelected; j++) {
+    const bit = 1 << (j-1);
+    const { feasible, leaveTime } = transitionToPoint(startTime, 0, j, points, distMatrix, timeMatrix);
+    if (!feasible) continue;
+    addLabel(`${bit},${j}`, distMatrix[0][j], leaveTime, null);
+  }
+  for (let mask = 1; mask <= fullMask; mask++) {
+    for (let last = 1; last <= nSelected; last++) {
+      const stk = `${mask},${last}`; if (!stateLabels.has(stk)) continue;
+      const currentIds = [...stateLabels.get(stk)];
+      for (const lid of currentIds) {
+        const lab = labels.get(lid);
+        for (let nxt = 1; nxt <= nSelected; nxt++) {
+          const nxtBit = 1 << (nxt-1); if (mask & nxtBit) continue;
+          const newMask = mask | nxtBit;
+          const { feasible, leaveTime } = transitionToPoint(lab.leaveTime, last, nxt, points, distMatrix, timeMatrix);
+          if (!feasible) continue;
+          addLabel(`${newMask},${nxt}`, lab.dist + distMatrix[last][nxt], leaveTime, lid);
+        }
+      }
+    }
+  }
+  let bestLid = null, bestReturn = Infinity, bestDist = Infinity;
+  for (let last = 1; last <= nSelected; last++) {
+    const sk = `${fullMask},${last}`; if (!stateLabels.has(sk)) continue;
+    for (const lid of stateLabels.get(sk)) {
+      const lab = labels.get(lid); const rt = lab.leaveTime + timeMatrix[last][0]; if (rt > DAY_END) continue;
+      const td = lab.dist + distMatrix[last][0];
+      if (td < bestDist || (Math.abs(td - bestDist) < 0.0001 && rt < bestReturn)) { bestDist = td; bestReturn = rt; bestLid = lid; }
+    }
+  }
+  if (bestLid === null) return null;
+  const mid = []; let cur = bestLid;
+  while (cur !== null) { const lab = labels.get(cur); const [, l] = lab.stateKey.split(',').map(Number); mid.push(l); cur = lab.parentId; }
+  mid.reverse();
+  const route = [0, ...mid, 0];
+  const { feasible, endTime, schedule } = simulateRoute(route, points, distMatrix, timeMatrix, startTime);
+  if (!feasible) return null;
+  return { route, returnTime: endTime, schedule, totalDist: computeTotalDistance(route, distMatrix) };
+}
+
+/* ============================================================
+   Plan Route — Main Entry
+============================================================ */
+async function planRoute() {
+  if (!startPoint) { showToast('请先设置出发地点', 'warning'); return; }
+  const selected = destinations.filter(d => d.name.trim() !== '' && d.lat !== null);
+  if (selected.length === 0) { showToast('请至少添加一个途经景点', 'warning'); return; }
+  if (selected.length > 10)  { showToast('最多支持 10 个途经点', 'warning'); return; }
+  const departureStr = document.getElementById('departure-time').value.trim();
+  const startTime = hhmmToDecimal(departureStr);
+  if (startTime === null) { showToast('出发时间格式错误，请使用 HH:MM', 'warning'); return; }
+  const speedKmh   = parseFloat(document.getElementById('speed-input').value) || 5.0;
+  const optTarget  = document.getElementById('opt-target').value;
+  const returnHome = document.getElementById('return-toggle').checked;
+  const travelMode = document.getElementById('travel-mode').value;
+  setPlanLoading(true);
+  try {
+    const startPt = { id:0, name: startPoint.name, lat: startPoint.lat, lng: startPoint.lng, openTime: DAY_START, closeTime: DAY_END, visitDuration: 0, isStart: true };
+    const destPts = selected.map((d, i) => ({
+      id: i+1, name: d.name, lat: d.lat, lng: d.lng,
+      openTime: d.openTime, closeTime: d.closeTime,
+      visitDuration: getVisitDuration(d),
+      visitHour: d.visitHour, visitMin: d.visitMin,
+      isStart: false
+    }));
+    const points = [startPt, ...destPts];
+    const { distMatrix, timeMatrix } = buildHaversineMatrix(points, speedKmh);
+    if (!returnHome) { for (let i = 0; i < distMatrix.length; i++) { distMatrix[i][0] = 0; timeMatrix[i][0] = 0; } }
+    let result;
+    if (optTarget === 'time') result = planRouteMinTime(points, distMatrix, timeMatrix, startTime);
+    else result = planRouteMinDistance(points, distMatrix, timeMatrix, startTime);
+    if (!result) {
+      showToast('未找到可行路线，请检查时间窗口设置', 'error');
+      renderScheduleError('未找到可行路线。建议：调整景点开放时间、减少景点数量或延长游览时长。');
+      setPlanLoading(false); return;
+    }
+    planResult = result;
+    planResult.points = points;
+    planResult.travelMode = travelMode;
+    planResult.startTime = startTime;
+    await renderMapRoute(result, points, travelMode);
+    renderSchedule(result, points, startTime);
+    switchTab('schedule');
+    showToast(`路线规划成功！最优访问 ${selected.length} 个景点 🎉`, 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('规划出错：' + err.message, 'error');
+  }
+  setPlanLoading(false);
+}
+
+function setPlanLoading(loading) {
+  const btn = document.getElementById('plan-btn');
+  const icon = document.getElementById('plan-btn-icon');
+  const text = document.getElementById('plan-btn-text');
+  btn.disabled = loading;
+  if (loading) {
+    icon.outerHTML = '<div class="spinner" id="plan-btn-icon"></div>';
+    text.textContent = '正在计算最优路线…';
+  } else {
+    const iconEl = document.getElementById('plan-btn-icon');
+    if (iconEl && iconEl.className === 'spinner') iconEl.outerHTML = '<span id="plan-btn-icon">🚀</span>';
+    text.textContent = '一键规划最优路线';
+  }
+}
+
+/* ============================================================
+   Map Route
+============================================================ */
+async function renderMapRoute(result, points, travelMode) {
+  clearRoute();
+  const route = result.route;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    const marker = new AMap.Marker({
+      position: [p.lng, p.lat], title: p.name, zIndex: 100, map,
+      label: { content: `<div style="background:#1a6fc4;color:#fff;padding:3px 7px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.2)">${i}: ${p.name}</div>`, offset: new AMap.Pixel(0,-36) }
+    });
+    marker._isDest = true; markers.push(marker);
+  }
+  for (let k = 0; k < route.length - 1; k++) {
+    const from = points[route[k]]; const to = points[route[k+1]];
+    await drawSegment(from, to, travelMode, k);
+  }
+  fitAllMarkers();
+}
+
+function drawSegment(from, to, mode, segIdx) {
+  return new Promise(resolve => {
+    const colors = ['#2688d4','#14b8a6','#ff6b35','#22c55e','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#84cc16','#4aa3e8'];
+    const color  = colors[segIdx % colors.length];
+    const origin = new AMap.LngLat(from.lng, from.lat);
+    const dest   = new AMap.LngLat(to.lng, to.lat);
+    const drawFallback = () => {
+      const poly = new AMap.Polyline({ path: [origin,dest], strokeColor: color, strokeWeight: 4, strokeOpacity: 0.8, strokeStyle: 'dashed', map });
+      routePolylines.push(poly); resolve();
+    };
+    const drawPath = (path) => {
+      const poly = new AMap.Polyline({ path, strokeColor: color, strokeWeight: 5, strokeOpacity: 0.9, lineJoin: 'round', lineCap: 'round', map });
+      routePolylines.push(poly); resolve();
+    };
+    try {
+      if (mode === 'walking') {
+        AMap.plugin('AMap.Walking', () => {
+          const walking = new AMap.Walking({ hideMarkers: true });
+          walking.search(origin, dest, (status, result) => {
+            if (status === 'complete' && result.routes && result.routes[0]) {
+              const path = []; result.routes[0].steps.forEach(s => s.path && path.push(...s.path)); drawPath(path);
+            } else drawFallback();
+          });
+        });
+      } else if (mode === 'driving') {
+        AMap.plugin('AMap.Driving', () => {
+          const driving = new AMap.Driving({ hideMarkers: true, policy: AMap.DrivingPolicy.LEAST_TIME });
+          driving.search(origin, dest, (status, result) => {
+            if (status === 'complete' && result.routes && result.routes[0]) {
+              const path = []; result.routes[0].steps.forEach(s => s.path && path.push(...s.path)); drawPath(path);
+            } else drawFallback();
+          });
+        });
+      } else if (mode === 'bicycling') {
+        AMap.plugin('AMap.Riding', () => {
+          const riding = new AMap.Riding({ hideMarkers: true });
+          riding.search(origin, dest, (status, result) => {
+            if (status === 'complete' && result.routes && result.routes[0]) {
+              const path = []; result.routes[0].steps.forEach(s => s.path && path.push(...s.path)); drawPath(path);
+            } else drawFallback();
+          });
+        });
+      } else drawFallback();
+    } catch(e) { drawFallback(); }
+  });
+}
+
+function clearRoute() {
+  routePolylines.forEach(p => p.setMap(null)); routePolylines = [];
+  markers.filter(m => m._isDest).forEach(m => m.setMap(null));
+  markers = markers.filter(m => !m._isDest);
+}
+function fitAllMarkers() {
+  if (!map) return;
+  const all = markers.filter(m => m.getPosition);
+  if (all.length === 0) return;
+  map.setFitView(all, true, [60,60,60,60]);
+}
+
+/* ============================================================
+   攻略生成引擎
+   根据景点名称+游览时长，生成分段活动建议
+============================================================ */
+function generateItinerary(spotName, startVisitTime, visitDurationHour) {
+  const totalMin = Math.round(visitDurationHour * 60);
+  if (totalMin <= 0) return [];
+
+  // 景点类型识别
+  const name = spotName || '';
+  const isMuseum   = /博物馆|纪念馆|展览馆|遗址/.test(name);
+  const isNature   = /山|湖|海|峡|林|谷|湿地|草原|沙漠|海滩|瀑布|溪|江|河/.test(name);
+  const isPark     = /公园|植物园|动物园|游乐|乐园|主题/.test(name);
+  const isTemple   = /寺|庙|祠|道观|教堂|清真|佛|塔/.test(name);
+  const isOldTown  = /古城|古镇|老街|古街|胡同|里弄|古村/.test(name);
+  const isModern   = /塔|楼|广场|商圈|购物|步行街/.test(name);
+  const isFamous   = /故宫|长城|兵马俑|西湖|黄山|九寨|张家界|丽江|桂林/.test(name);
+
+  // 基础活动模板（按时长比例分配）
+  let phases = [];
+
+  if (isMuseum) {
+    phases = [
+      { ratio: 0.08, icon: '🎫', label: '入馆安检', tip: '取票/安检，留意寄存大件行李' },
+      { ratio: 0.35, icon: '🏛️', label: '核心展厅参观', tip: '重点文物、镇馆之宝优先打卡' },
+      { ratio: 0.25, icon: '🔍', label: '专项主题展', tip: '按个人兴趣深度游览专题展区' },
+      { ratio: 0.15, icon: '📸', label: '文创区 & 拍照', tip: '博物馆文创周边值得一逛' },
+      { ratio: 0.10, icon: '☕', label: '休息 & 补给', tip: '馆内咖啡厅或休息区小憩' },
+      { ratio: 0.07, icon: '🚪', label: '参观尾声', tip: '从容离馆，避开出口高峰' },
+    ];
+  } else if (isFamous && isNature) {
+    phases = [
+      { ratio: 0.06, icon: '🎫', label: '入园取票', tip: '建议提前网络预约，节省排队时间' },
+      { ratio: 0.20, icon: '🚡', label: '缆车 / 交通接驳', tip: '乘缆车或景区摆渡车前往核心景区' },
+      { ratio: 0.35, icon: '🏔️', label: '核心景点游览', tip: '必打卡地标，建议上午光线最佳' },
+      { ratio: 0.15, icon: '🥾', label: '徒步深度探索', tip: '选择支线步道，发现小众美景' },
+      { ratio: 0.12, icon: '📸', label: '观景台 & 拍照', tip: '注意最佳拍摄时间和取景角度' },
+      { ratio: 0.07, icon: '🍱', label: '景区餐饮', tip: '或自备干粮，景区内饮食较贵' },
+      { ratio: 0.05, icon: '🚌', label: '返回乘车', tip: '预留充足时间等候返程交通' },
+    ];
+  } else if (isNature) {
+    phases = [
+      { ratio: 0.08, icon: '🎫', label: '入园登记', tip: '查看景区导览图，规划游览路线' },
+      { ratio: 0.30, icon: '🌿', label: '主景区游览', tip: '沿主游步道游览核心自然风光' },
+      { ratio: 0.25, icon: '🥾', label: '深度徒步', tip: '探索支线区域，感受原生态风貌' },
+      { ratio: 0.15, icon: '📸', label: '最佳取景点', tip: '不同季节有不同的绝美景色' },
+      { ratio: 0.12, icon: '🍃', label: '休闲漫步', tip: '放慢脚步，静享自然氛围' },
+      { ratio: 0.10, icon: '🚪', label: '准备离园', tip: '合理规划体力，预留返程时间' },
+    ];
+  } else if (isPark) {
+    phases = [
+      { ratio: 0.07, icon: '🎫', label: '入园 & 领票', tip: '拿好园区地图，规划游玩顺序' },
+      { ratio: 0.35, icon: '🎡', label: '热门项目体验', tip: '人气项目排队时间长，优先游玩' },
+      { ratio: 0.20, icon: '🌟', label: '特色表演 & 秀', tip: '查好演出时间表，提前找好位置' },
+      { ratio: 0.15, icon: '🍔', label: '园内餐饮', tip: '选择特色主题餐厅，注意提前预约' },
+      { ratio: 0.13, icon: '🛍️', label: '周边文创 & 纪念品', tip: '限定商品建议早入手' },
+      { ratio: 0.10, icon: '🎇', label: '尾场活动', tip: '晚间灯光秀或焰火表演（如有）' },
+    ];
+  } else if (isTemple) {
+    phases = [
+      { ratio: 0.10, icon: '🙏', label: '入寺 & 参拜准备', tip: '着装整洁，注意寺内礼仪规范' },
+      { ratio: 0.30, icon: '⛩️', label: '主殿参拜', tip: '游览主要殿堂，了解宗教文化' },
+      { ratio: 0.25, icon: '🏛️', label: '周边庭院游览', tip: '探访钟楼、鼓楼、后花园等附属建筑' },
+      { ratio: 0.15, icon: '📸', label: '摄影 & 文化体验', tip: '古建筑在晨光或黄昏最美' },
+      { ratio: 0.10, icon: '🧧', label: '素斋 & 文创', tip: '品尝素斋、购买香火或文创纪念品' },
+      { ratio: 0.10, icon: '🚶', label: '静坐冥想', tip: '在庭院中感受禅意与宁静' },
+    ];
+  } else if (isOldTown) {
+    phases = [
+      { ratio: 0.10, icon: '🗺️', label: '古镇入口 & 导览', tip: '获取地图，从最具代表性街道开始' },
+      { ratio: 0.25, icon: '🏘️', label: '主街漫步', tip: '欣赏传统建筑、感受历史氛围' },
+      { ratio: 0.20, icon: '🍜', label: '特色小吃探索', tip: '品尝当地非遗美食和特色街头小吃' },
+      { ratio: 0.20, icon: '🛍️', label: '文创 & 手工艺品', tip: '挑选当地特色手工艺品作为纪念' },
+      { ratio: 0.15, icon: '📸', label: '民居 & 建筑打卡', tip: '找寻隐藏的最美角落和打卡点' },
+      { ratio: 0.10, icon: '☕', label: '古镇茶馆小憩', tip: '坐下来品一杯当地特色茶饮' },
+    ];
+  } else {
+    // 通用景点
+    phases = [
+      { ratio: 0.10, icon: '🎫', label: '入场参观', tip: '查看景区介绍，了解核心亮点' },
+      { ratio: 0.40, icon: '🌟', label: '核心景点游览', tip: '重点打卡必游地标和标志性区域' },
+      { ratio: 0.20, icon: '📸', label: '拍照 & 打卡', tip: '寻找最佳拍摄角度，留下美好记忆' },
+      { ratio: 0.15, icon: '🍴', label: '餐饮 & 休息', tip: '适当补充体力，再继续游览' },
+      { ratio: 0.10, icon: '🛍️', label: '纪念品选购', tip: '挑选有意义的旅游伴手礼' },
+      { ratio: 0.05, icon: '🚪', label: '结束参观', tip: '整理行程，前往下一站' },
+    ];
+  }
+
+  // 过滤掉时长极短（<3分钟）的步骤，按实际时长生成时间轴
+  const steps = [];
+  let curTime = startVisitTime;
+  const phaseCount = phases.length;
+
+  phases.forEach((phase, idx) => {
+    const minDur = Math.round(phase.ratio * totalMin);
+    if (minDur < 2 && idx !== 0 && idx !== phaseCount - 1) return; // 过短跳过（保留首尾）
+    const actualMin = Math.max(minDur, 2);
+    steps.push({
+      time: decimalToHHMM(curTime),
+      icon: phase.icon,
+      label: phase.label,
+      tip: phase.tip,
+      phaseIdx: idx % 7
+    });
+    curTime += actualMin / 60.0;
+  });
+
+  return steps;
+}
+
+/* ============================================================
+   餐厅推荐：用餐时段识别 + 高德周边搜索
+============================================================ */
+
+// 判断某时间段是否覆盖用餐窗口
+// 午餐：11.0~14.0，晚餐：17.0~20.5
+function getMealSlots(startH, endH) {
+  const slots = [];
+  const windows = [
+    { type: 'lunch',  label: '🍜 午餐推荐',  start: 11.0, end: 14.0, icon: '🍜', timeRange: '11:00–14:00' },
+    { type: 'dinner', label: '🍽️ 晚餐推荐', start: 17.0, end: 20.5, icon: '🍽️', timeRange: '17:00–20:30' },
+  ];
+  for (const w of windows) {
+    // 游览时段与用餐窗口有重叠即推荐
+    if (startH < w.end && endH > w.start) slots.push(w);
+  }
+  return slots;
+}
+
+// 用高德 PlaceSearch 搜索景点周边餐厅，返回 Promise<Array>
+function fetchNearbyRestaurants(lng, lat, radius = 1000) {
+  return new Promise(resolve => {
+    if (!lng || !lat) { resolve([]); return; }
+    AMap.plugin('AMap.PlaceSearch', () => {
+      const ps = new AMap.PlaceSearch({
+        type: '050000',   // 餐饮服务大类
+        extensions: 'all',
+        pageSize: 6,
+        pageIndex: 1,
+      });
+      ps.searchNearBy('', [lng, lat], radius, (status, result) => {
+        if (status === 'complete' && result.info === 'OK') {
+          const pois = (result.poiList && result.poiList.pois) || [];
+          // 过滤有名称且评分/地址尽量完整的
+          const list = pois
+            .filter(p => p.name && p.location)
+            .slice(0, 5)
+            .map((p, idx) => ({
+              id:      p.id   || '',
+              name:    p.name || '未知餐厅',
+              type:    (p.type || '').split(';').pop() || '餐饮',
+              address: p.address || p.pname + p.cityname + p.adname,
+              tel:     Array.isArray(p.tel) ? p.tel[0] : (p.tel || ''),
+              rating:  p.biz_ext && p.biz_ext.rating ? parseFloat(p.biz_ext.rating) : 0,
+              cost:    p.biz_ext && p.biz_ext.cost    ? p.biz_ext.cost    : '',
+              lng:     p.location.lng,
+              lat:     p.location.lat,
+              rank:    idx + 1,
+            }))
+            // 按评分降序，未知评分排末位
+            .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+          resolve(list);
+        } else {
+          resolve([]);
+        }
+      });
+    });
+  });
+}
+
+// 渲染单张餐厅卡片 HTML
+function renderRestaurantCard(r, spotLng, spotLat, isBest) {
+  const rankClass  = r.rank === 1 ? 'gold' : r.rank === 2 ? 'silver' : r.rank === 3 ? 'bronze' : '';
+  const ratingStr  = r.rating > 0 ? r.rating.toFixed(1) : '–';
+  const ratingPct  = r.rating > 0 ? Math.min(100, (r.rating / 5) * 100) : 0;
+  const distKm     = (spotLng && spotLat && r.lng && r.lat)
+    ? haversine(spotLat, spotLng, r.lat, r.lng)
+    : null;
+  const distStr    = distKm !== null ? (distKm < 1 ? Math.round(distKm * 1000) + 'm' : distKm.toFixed(1) + 'km') : '';
+  const detailUrl  = `https://www.amap.com/place/${r.id}`;
+  const safeNav    = (spotLng && spotLat) ? `navigateTo(${r.lng},${r.lat},'${r.name.replace(/'/g,'')}',${spotLng},${spotLat})` : `navigateTo(${r.lng},${r.lat},'${r.name.replace(/'/g,'')}',null,null)`;
+  return `
+    <div class="restaurant-card${isBest ? ' best-pick' : ''}">
+      ${isBest ? '<div class="best-pick-ribbon">🏆 最优推荐</div>' : ''}
+      <div class="rc-top">
+        <div class="rc-rank ${rankClass}">${r.rank}</div>
+        <div class="rc-info">
+          <div class="rc-name" title="${r.name}">${r.name}</div>
+          <div class="rc-type">${r.type || '餐饮'}</div>
+        </div>
+        <div class="rc-score-wrap">
+          <span class="rc-score-num">${ratingStr}</span>
+          <div class="rc-rating-bar"><div class="rc-score-fill" style="width:${ratingPct}%"></div></div>
+          <span class="rc-score-label">${r.rating > 0 ? '综合评分' : '暂无评分'}</span>
+        </div>
+      </div>
+      ${r.address ? `<div class="rc-addr"><span class="rc-addr-icon">📍</span><span>${r.address}</span></div>` : ''}
+      <div class="rc-meta">
+        ${distStr  ? `<span class="rc-tag dist">🚶 ${distStr}</span>` : ''}
+        ${r.cost   ? `<span class="rc-tag cost">💰 人均¥${r.cost}</span>` : ''}
+        ${r.tel    ? `<span class="rc-tag tel">📞 ${r.tel}</span>` : ''}
+      </div>
+      <div class="rc-divider"></div>
+      <div class="rc-actions">
+        ${r.id ? `<button class="rc-btn rc-btn-detail" onclick="window.open('${detailUrl}','_blank')">🔍 查看详情</button>` : ''}
+        <button class="rc-btn rc-btn-nav" onclick="${safeNav}">🗺️ 导航</button>
+        ${r.tel ? `<button class="rc-btn rc-btn-tel" onclick="window.open('tel:${r.tel}')">📞 拨打</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+// 异步加载某个餐厅槽的内容
+function loadMealSlot(slotId, lng, lat) {
+  const body = document.getElementById('body-meal-' + slotId);
+  if (!body || body.dataset.loaded === '1') return;
+  body.dataset.loaded = '1';
+  const isTlBlock = body.classList.contains('tl-meal-body');
+  const spinnerCls = isTlBlock ? 'tl-meal-spinner' : 'meal-loading-spinner';
+  const loadingCls = isTlBlock ? 'tl-meal-loading' : 'meal-loading';
+  const emptyCls   = isTlBlock ? 'tl-meal-empty'   : 'meal-empty';
+  body.innerHTML = `<div class="${loadingCls}"><div class="${spinnerCls}"></div>正在搜索附近优质餐厅…</div>`;
+  fetchNearbyRestaurants(lng, lat, 1500).then(list => {
+    if (!list || list.length === 0) {
+      body.innerHTML = `<div class="${emptyCls}">😕 暂未找到附近餐厅，建议扩大搜索范围</div>`;
+      return;
+    }
+    let html = `<div class="restaurant-list">`;
+    list.forEach((r, idx) => { html += renderRestaurantCard(r, lng, lat, idx === 0); });
+    html += `</div>`;
+    body.innerHTML = html;
+  });
+}
+
+// ── 时间轴内联餐厅块：渲染HTML ──
+function renderTlMealBlock(slotId, mealSlot, lng, lat) {
+  const icon      = mealSlot.type === 'lunch' ? '🍜' : '🍽️';
+  const title     = mealSlot.type === 'lunch' ? '午餐推荐' : '晚餐推荐';
+  const timeRange = mealSlot.timeRange;
+  return '<div class="tl-meal-block" id="block-meal-' + slotId + '">' +
+    '<div class="tl-meal-header">' +
+      '<span class="tl-meal-icon">' + icon + '</span>' +
+      '<span class="tl-meal-title">' + title + ' · 附近优质餐厅</span>' +
+      '<span class="tl-meal-time-badge">' + timeRange + '</span>' +
+      '<span class="tl-meal-best">🏆 优选</span>' +
+    '</div>' +
+    '<div class="tl-meal-body" id="body-meal-' + slotId + '">' +
+      '<div class="tl-meal-loading"><div class="tl-meal-spinner"></div>正在搜索附近优质餐厅…</div>' +
+    '</div>' +
+  '</div>';
+}
+
+// ── 自动分批加载时间轴餐厅块 ──
+function autoLoadTlMealBlocks(queue) {
+  if (!queue || queue.length === 0) return;
+  queue.forEach(function(item, idx) {
+    setTimeout(function() {
+      var body = document.getElementById('body-meal-' + item.slotId);
+      if (body && body.dataset.loaded !== '1') {
+        loadMealSlot(item.slotId, item.lng, item.lat);
+      }
+    }, idx * 700 + 400);
+  });
+}
+
+// 切换餐厅槽展开/收起，展开时触发加载
+function toggleMealSlot(slotId, lng, lat) {
+  const header = document.getElementById('header-meal-' + slotId);
+  const body   = document.getElementById('body-meal-'   + slotId);
+  if (!header || !body) return;
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  header.classList.toggle('open', !isOpen);
+  if (!isOpen) loadMealSlot(slotId, lng, lat);
+}
+
+/* ============================================================
+   Render Schedule（含攻略时间轴）
+============================================================ */
+function renderSchedule(result, points, startTime) {
+  window._tlMealQueue = []; // 收集需自动加载的餐厅块
+  const _shownMeals = new Set(); // 每次规划重置：记录已展示的餐次，避免一天多次
+  const container = document.getElementById('schedule-content');
+  const { route, schedule, totalDist, returnTime } = result;
+  const totalStops   = route.length - 2;
+  const tripDuration = returnTime - startTime;
+
+  // 统计总游览时长（分钟）
+  const totalVisitMin = schedule.reduce((sum, item) => {
+    if (!item.isReturn) return sum + (item.point.visitDuration || 0) * 60;
+    return sum;
+  }, 0);
+
+  let html = `
+    <div class="result-summary">
+      <div style="font-size:14px;font-weight:700;color:var(--blue-800)">🎉 最优路线规划完成</div>
+      <div class="result-stats">
+        <div class="stat-item">
+          <div class="stat-value">${totalStops}</div>
+          <div class="stat-label">景点数量</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">${totalDist.toFixed(1)}<span style="font-size:11px;font-weight:400"> km</span></div>
+          <div class="stat-label">总距离</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">${tripDuration.toFixed(1)}<span style="font-size:11px;font-weight:400"> h</span></div>
+          <div class="stat-label">总耗时</div>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:var(--gray-600)">
+        🕐 出发 ${decimalToHHMM(startTime)} &nbsp;→&nbsp; 返回 ${decimalToHHMM(returnTime)}
+        &nbsp;&nbsp;📍 游览合计 ${Math.round(totalVisitMin)} 分钟
+      </div>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">访问顺序</div>
+    <div class="route-order">
+  `;
+
+  route.map(idx => points[idx].name).forEach((name, i) => {
+    html += `<div class="route-tag">${i > 0 ? '<span class="tag-arrow">▶</span>' : ''}${name}</div>`;
+  });
+  html += `</div>`;
+
+  html += `<div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:1px;margin:12px 0 8px;">行程时间轴</div><div class="timeline">`;
+
+  // 出发点
+  html += `
+    <div class="timeline-item">
+      <div class="tl-line"></div>
+      <div class="tl-dot start">S</div>
+      <div class="tl-content">
+        <div class="tl-name">📍 ${points[0].name}</div>
+        <div class="tl-times"><div class="tl-time-item"><span class="ti-label">出发</span> ${decimalToHHMM(startTime)}</div></div>
+      </div>
+    </div>
+  `;
+
+  schedule.forEach((item, i) => {
+    const isReturn  = item.isReturn;
+    const dotClass  = isReturn ? 'end' : 'stop';
+    const dotLabel  = isReturn ? '↩' : (i + 1);
+    const icon      = isReturn ? '🏁' : '📌';
+    const pt        = item.point;
+    const prevPt    = i === 0 ? points[0] : schedule[i-1].point;
+    const toLng     = pt.lng   || '';
+    const toLat     = pt.lat   || '';
+    const fLng      = prevPt.lng || '';
+    const fLat      = prevPt.lat || '';
+    const toNameE   = (pt.name   || '').replace(/'/g, '');
+    const frNameE   = (prevPt.name || '').replace(/'/g, '');
+
+    // 生成攻略
+    const itinId    = `itin-${i}`;
+    let itinHTML    = '';
+    if (!isReturn && pt.visitDuration > 0) {
+      const steps = generateItinerary(pt.name, item.startVisitTime, pt.visitDuration);
+      if (steps.length > 0) {
+        const durH = pt.visitHour || Math.floor(pt.visitDuration);
+        const durM = pt.visitMin  || Math.round((pt.visitDuration - Math.floor(pt.visitDuration)) * 60);
+        const durText = `${durH > 0 ? durH + '小时' : ''}${durM > 0 ? durM + '分钟' : ''}`;
+        // 计算该景点游览结束时间，用于判断用餐时段
+        const visitStart = item.startVisitTime || item.arrivalTime;
+        const visitEnd   = item.leaveTime;
+        const mealSlots  = getMealSlots(visitStart, visitEnd);
+        const spotLng    = pt.lng || '';
+        const spotLat    = pt.lat || '';
+
+        itinHTML = `
+          <div class="itinerary-toggle" id="toggle-${itinId}" onclick="toggleItin('${itinId}')">
+            <span class="toggle-arrow">▶</span>
+            📋 查看详细攻略 · ${durText}行程安排
+            ${mealSlots.length > 0 ? `<span style="margin-left:6px;background:linear-gradient(90deg,#4FACFE,#00F2FE);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;">${mealSlots.length === 2 ? '含午+晚餐' : mealSlots[0].type === 'lunch' ? '含午餐' : '含晚餐'}</span>` : ''}
+          </div>
+          <div class="itinerary-body" id="body-${itinId}">
+            <div class="itin-title">⏰ ${pt.name} · 游览攻略</div>
+            <div class="itin-steps">
+        `;
+
+        // 遍历步骤，在用餐时段步骤后插入餐厅推荐槽
+        // 攻略内也复用外层去重集合：已在时间轴展示过的餐次，攻略里也不重复
+        const insertedMealTypes = new Set();
+        // 过滤掉已在时间轴展示过的餐次（_shownMeals 由外层 renderSchedule 维护）
+        const availMealSlots = mealSlots.filter(ms => !_shownMeals.has(ms.type));
+        steps.forEach((step, si) => {
+          // 判断本步骤时间是否落入用餐窗口
+          const stepH = parseInt(step.time.split(':')[0]) + parseInt(step.time.split(':')[1]) / 60;
+          let mealToInsert = null;
+          for (const ms of availMealSlots) {
+            if (!insertedMealTypes.has(ms.type) && stepH >= ms.start - 0.5 && stepH < ms.end) {
+              mealToInsert = ms;
+              break;
+            }
+          }
+
+          itinHTML += `
+            <div class="itin-step">
+              <div class="itin-dot phase-${step.phaseIdx}">${step.icon}</div>
+              <div class="itin-right">
+                <div class="itin-time">${step.time}</div>
+                <div class="itin-act">${step.label}</div>
+                <div class="itin-tip">${step.tip}</div>
+              </div>
+            </div>
+          `;
+
+          // 在第一次进入用餐时段的步骤后插入餐厅推荐槽
+          if (mealToInsert && spotLng && spotLat) {
+            insertedMealTypes.add(mealToInsert.type);
+            const slotId = `${itinId}-${mealToInsert.type}`;
+            itinHTML += `
+              <div class="meal-slot">
+                <div class="meal-slot-header" id="header-meal-${slotId}" onclick="toggleMealSlot('${slotId}',${spotLng},${spotLat})">
+                  <span class="meal-slot-icon">${mealToInsert.icon}</span>
+                  <span class="meal-slot-title">${mealToInsert.label}</span>
+                  <span class="meal-slot-badge">${mealToInsert.timeRange}</span>
+                  <span class="meal-slot-arrow">▶</span>
+                </div>
+                <div class="meal-slot-body" id="body-meal-${slotId}">
+                  <div class="meal-loading"><div class="meal-loading-spinner"></div>点击上方展开查看附近餐厅推荐</div>
+                </div>
+              </div>
+            `;
+          }
+        });
+
+        // 如果还有未插入的用餐槽（游览末尾），追加在步骤尾部
+        for (const ms of availMealSlots) {
+          if (!insertedMealTypes.has(ms.type) && spotLng && spotLat) {
+            const slotId = `${itinId}-${ms.type}`;
+            itinHTML += `
+              <div class="meal-slot">
+                <div class="meal-slot-header" id="header-meal-${slotId}" onclick="toggleMealSlot('${slotId}',${spotLng},${spotLat})">
+                  <span class="meal-slot-icon">${ms.icon}</span>
+                  <span class="meal-slot-title">${ms.label}</span>
+                  <span class="meal-slot-badge">${ms.timeRange}</span>
+                  <span class="meal-slot-arrow">▶</span>
+                </div>
+                <div class="meal-slot-body" id="body-meal-${slotId}">
+                  <div class="meal-loading"><div class="meal-loading-spinner"></div>点击上方展开查看附近餐厅推荐</div>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        itinHTML += `</div></div>`;
+      }
+    }
+
+    html += `
+      <div class="timeline-item">
+        ${i < schedule.length - 1 ? '<div class="tl-line"></div>' : ''}
+        <div class="tl-dot ${dotClass}">${dotLabel}</div>
+        <div class="tl-content">
+          <div class="tl-name">${icon} ${pt.name}</div>
+          <div class="tl-times">
+            <div class="tl-time-item"><span class="ti-label">到达</span> ${decimalToHHMM(item.arrivalTime)}</div>
+            ${!isReturn ? `<div class="tl-time-item"><span class="ti-label">游览</span> ${decimalToHHMM(item.startVisitTime)}</div>` : ''}
+            ${!isReturn ? `<div class="tl-time-item"><span class="ti-label">离开</span> ${decimalToHHMM(item.leaveTime)}</div>` : ''}
+          </div>
+          <div class="tl-badges">
+            <span class="tl-badge dist">🚗 ${item.distKm.toFixed(2)} km</span>
+            <span class="tl-badge visit">⏱ 行程 ${(item.travelTime * 60).toFixed(0)} 分</span>
+            ${!isReturn && pt.visitDuration > 0 ? `<span class="tl-badge dur">🕐 游览 ${Math.round(pt.visitDuration * 60)} 分</span>` : ''}
+            ${item.waitingTime > 0.01 ? `<span class="tl-badge wait">⏳ 等待 ${(item.waitingTime * 60).toFixed(0)} 分</span>` : ''}
+          </div>
+          ${itinHTML}
+          ${toLng && toLat ? `
+          <div class="tl-actions">
+            <button class="tl-act-btn nav-btn" onclick="navigateTo(${toLng},${toLat},'${toNameE}',${fLng||'null'},${fLat||'null'})">
+              🗺️ 导航前往
+            </button>
+            <button class="tl-act-btn taxi-btn" onclick="callTaxi(${fLng||'null'},${fLat||'null'},'${frNameE}',${toLng},${toLat},'${toNameE}')">
+              🚖 一键叫车
+            </button>
+          </div>` : ''}
+        </div>
+      </div>
+      ${(() => {
+        // 在景点卡片下方插入餐厅推荐块（仅非返回节点且有坐标）
+        if (isReturn || !toLng || !toLat || pt.visitDuration <= 0) return '';
+        const vs2 = item.startVisitTime || item.arrivalTime;
+        const ve2 = item.leaveTime;
+        const ms2 = getMealSlots(vs2, ve2);
+        if (!ms2.length) return '';
+        // 每天只展示一次午餐、一次晚餐：过滤已展示的餐次
+        const newSlots = ms2.filter(ms => !_shownMeals.has(ms.type));
+        if (!newSlots.length) return '';
+        newSlots.forEach(ms => _shownMeals.add(ms.type));
+        return newSlots.map(ms => {
+          const sid = 'tl-' + i + '-' + ms.type;
+          window._tlMealQueue.push({ slotId: sid, lng: toLng, lat: toLat });
+          return renderTlMealBlock(sid, ms, toLng, toLat);
+        }).join('');
+      })()}
+    `;
+  });
+
+  html += `</div>`;
+  container.innerHTML = html;
+  // 渲染完毕后，延迟自动加载餐厅数据
+  setTimeout(() => autoLoadTlMealBlocks(window._tlMealQueue || []), 500);
+  showAiFab(); // 规划完成后显示AI优化按钮
+}
+
+/* 攻略折叠 */
+function toggleItin(itinId) {
+  const toggle = document.getElementById('toggle-' + itinId);
+  const body   = document.getElementById('body-'   + itinId);
+  if (!toggle || !body) return;
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  toggle.classList.toggle('open', !isOpen);
+}
+
+function renderScheduleError(msg) {
+  const container = document.getElementById('schedule-content');
+  container.innerHTML = `
+    <div class="result-summary error">
+      <div style="font-size:14px;font-weight:700;color:#991b1b">❌ 路线规划失败</div>
+    </div>
+    <div class="infeasible-msg">${msg}</div>
+  `;
+  switchTab('schedule');
+}
+
+/* ============================================================
+   Tab / Toast / Boot
+============================================================ */
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+}
+
+function showToast(msg, type = 'info', duration = 3000) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; setTimeout(() => toast.remove(), 300); }, duration);
+}
+
+
+/* ============================================================
+   ✨ 智谱AI 智能行程调整模块
+   模型：glm-4-flash  请求经由本应用后端代理
+============================================================ */
+const AI_PROXY_URL = '/api/ai/chat/stream';
+
+let aiChatHistory = []; // 对话历史
+let aiIsProcessing = false;
+
+/* ── 获取当前行程上下文，序列化为AI可理解的文本 ── */
+function getItineraryContext() {
+  if (!planResult || !planResult.points) {
+    return '（当前还没有规划行程，用户尚未完成路线规划）';
+  }
+  const { route, schedule, totalDist, returnTime, startTime, points } = planResult;
+  const lines = [];
+  lines.push(`=== 当前行程信息 ===`);
+  lines.push(`出发地：${points[0].name}`);
+  lines.push(`出发时间：${decimalToHHMM(planResult.startTime || 9)}`);
+  lines.push(`出行方式：${planResult.travelMode || '步行'}`);
+  lines.push(`总距离：${totalDist.toFixed(1)} km，预计返回：${decimalToHHMM(returnTime)}`);
+  lines.push(`\n景点列表（共${route.length-2}个）：`);
+  schedule.forEach((item, i) => {
+    if (item.isReturn) return;
+    const p = item.point;
+    const durH = p.visitHour || Math.floor(p.visitDuration || 2);
+    const durM = p.visitMin  || Math.round(((p.visitDuration || 2) - Math.floor(p.visitDuration || 2)) * 60);
+    lines.push(`  ${i+1}. ${p.name}`);
+    lines.push(`     到达：${decimalToHHMM(item.arrivalTime)}，游览：${decimalToHHMM(item.startVisitTime)}，离开：${decimalToHHMM(item.leaveTime)}`);
+    lines.push(`     游览时长：${durH}小时${durM}分，开放时间：${p.openTime!==null?decimalToHHMM(p.openTime):'不限'}–${p.closeTime!==null?decimalToHHMM(p.closeTime):'不限'}`);
+    lines.push(`     坐标：(${p.lng}, ${p.lat})`);
+  });
+  lines.push(`\n出发地坐标：(${points[0].lng}, ${points[0].lat})`);
+  return lines.join('\n');
+}
+
+/* ── 构建系统 Prompt ── */
+function buildSystemPrompt() {
+  return `你是一个专业的旅游行程规划AI助手，集成在"智旅导航"旅游路线规划应用中。
+你的职责是根据用户的自然语言需求，分析当前行程并给出具体、可执行的调整建议。
+
+【当前行程上下文】
+${getItineraryContext()}
+
+【你的能力】
+1. 调整景点游览顺序（例如：把某景点提前到上午）
+2. 修改游览时长（例如：故宫游览时间改为3小时）
+3. 推荐餐厅方向（例如：推荐附近川菜/性价比/颜值高的餐厅）
+4. 根据时间偏好重排行程（例如：所有户外景点安排在上午）
+5. 给出出行小贴士和注意事项
+
+【回答格式要求】
+- 用简洁、友好的口吻回答（中文）
+- 先理解用户需求，再给出具体可行的调整方案
+- 如果涉及顺序调整，清楚列出调整后的顺序
+- 如果涉及时长调整，给出新的建议时长
+- 如果涉及餐厅，给出口味类型、价位、风格等筛选建议
+- 结尾给出一个简短的"调整摘要"，方便用户了解改动要点
+- 每次回答控制在200字以内，重点突出，不要废话
+
+【特别提示】
+- 你能感知当前所有景点的名称、坐标、开放时间和游览时长
+- 如果行程还未规划，引导用户先完成路线规划
+- 对于餐厅推荐，你只能给出方向建议（类型/价位/风格），实际搜索由高德地图API完成`;
+}
+
+/* ── 调用智谱AI API（流式输出） ── */
+async function callZhipuAI(userMessage) {
+  // 构建消息历史（保留最近6轮）
+  const messages = [
+    { role: 'system', content: buildSystemPrompt() }
+  ];
+  // 加入最近对话历史
+  const recentHistory = aiChatHistory.slice(-12); // 最近6轮=12条
+  messages.push(...recentHistory);
+  messages.push({ role: 'user', content: userMessage });
+
+  const response = await fetch(AI_PROXY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'glm-4-flash',
+      messages: messages,
+      stream: true,
+      temperature: 0.7,
+      max_tokens: 800,
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`API请求失败 (${response.status}): ${errText.slice(0,120)}`);
+  }
+
+  return response;
+}
+
+/* ── 发送消息主函数 ── */
+async function aiSendMessage() {
+  if (aiIsProcessing) return;
+  const input = document.getElementById('ai-input');
+  const msg = input.value.trim();
+  if (!msg) { input.focus(); return; }
+
+  aiIsProcessing = true;
+  setAiSendLoading(true);
+  input.value = '';
+
+  // 添加用户气泡
+  appendAiBubble('user', msg);
+  // 更新对话历史
+  aiChatHistory.push({ role: 'user', content: msg });
+
+  // 添加AI思考气泡
+  const thinkingId = appendAiThinking();
+
+  // 切换到AI面板
+  switchTab('ai');
+
+  try {
+    const response = await callZhipuAI(msg);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+
+    // 创建AI回复气泡（流式填充）
+    removeAiThinking(thinkingId);
+    const replyBubbleId = 'ai-reply-' + Date.now();
+    appendAiStreamBubble(replyBubbleId);
+
+    let fullReply = '';
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // 保留未完成的行
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed === 'data: [DONE]') continue;
+        if (!trimmed.startsWith('data:')) continue;
+        try {
+          const json = JSON.parse(trimmed.slice(5).trim());
+          const delta = json.choices?.[0]?.delta?.content || '';
+          if (delta) {
+            fullReply += delta;
+            updateAiStreamBubble(replyBubbleId, fullReply);
+            scrollAiChat();
+          }
+        } catch(e) { /* 解析单行失败，继续 */ }
+      }
+    }
+
+    // 更新对话历史
+    if (fullReply) {
+      aiChatHistory.push({ role: 'assistant', content: fullReply });
+      // 解析AI回复，检测是否有可执行的调整指令
+      detectAndShowApplyActions(fullReply, msg, replyBubbleId);
+    }
+
+  } catch (err) {
+    removeAiThinking(thinkingId);
+    appendAiBubble('bot', `❌ 请求失败：${err.message}\n\n请检查网络连接后重试。`);
+    console.error('ZhipuAI Error:', err);
+  }
+
+  aiIsProcessing = false;
+  setAiSendLoading(false);
+  scrollAiChat();
+}
+
+/* ── 快捷指令发送 ── */
+function aiQuickSend(text) {
+  const input = document.getElementById('ai-input');
+  input.value = text;
+  aiSendMessage();
+}
+
+/* ── 键盘快捷键：Ctrl+Enter 发送 ── */
+function aiInputKeydown(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    event.preventDefault();
+    aiSendMessage();
+  }
+}
+
+/* ── 检测AI回复中的可执行动作，展示"一键应用"按钮 ── */
+function detectAndShowApplyActions(replyText, userMsg, bubbleId) {
+  if (!planResult) return;
+
+  const actions = [];
+
+  // 检测游览时长调整
+  const durMatch = replyText.match(/([^\s，。]+?)(?:的)?游览时间?(?:调整|改|延长|缩短)为?(\d+(?:\.\d+)?)\s*(?:小时|h)/i);
+  if (durMatch) {
+    actions.push({
+      icon: '⏱️',
+      text: `将"${durMatch[1]}"游览时长调整为 ${durMatch[2]} 小时`,
+      fn: () => applyDurationChange(durMatch[1], parseFloat(durMatch[2]))
+    });
+  }
+
+  // 检测顺序调整（含"先...再..."模式）
+  const orderMatch = replyText.match(/先(?:去|游览|参观)?(.+?)(?:，|,|再|然后)/);
+  if (orderMatch && destinations.length >= 2) {
+    actions.push({
+      icon: '🔄',
+      text: `重新排列景点顺序并重新规划路线`,
+      fn: () => { planRoute(); showToast('已根据AI建议重新规划路线 ✨', 'success'); }
+    });
+  }
+
+  // 检测餐厅偏好调整
+  const foodKeywords = ['川菜','粤菜','火锅','烧烤','素食','海鲜','本地菜','性价比','颜值','下午茶','咖啡'];
+  const hasFoodPref = foodKeywords.some(k => userMsg.includes(k) || replyText.includes(k));
+  if (hasFoodPref) {
+    actions.push({
+      icon: '🍜',
+      text: `刷新餐厅推荐（将按新偏好重新搜索）`,
+      fn: () => refreshMealRecommendations(userMsg)
+    });
+  }
+
+  if (actions.length === 0) return;
+
+  // 在该气泡后面追加"一键应用"卡片
+  setTimeout(() => {
+    const wrap = document.getElementById('ai-chat-wrap');
+    const card = document.createElement('div');
+    card.style.cssText = 'padding:0 0 4px;';
+    let cardHTML = `<div class="ai-result-card"><div class="ai-result-title">💡 检测到以下可执行操作</div><div class="ai-change-list">`;
+    actions.forEach((a, i) => {
+      cardHTML += `<div class="ai-change-item"><span class="ai-change-icon">${a.icon}</span><span>${a.text}</span></div>`;
+    });
+    cardHTML += `</div><div class="ai-result-actions">`;
+    actions.forEach((a, i) => {
+      cardHTML += `<button class="ai-apply-btn primary" onclick="window._aiActions[${i}]()">${a.icon} 立即应用</button>`;
+    });
+    cardHTML += `<button class="ai-apply-btn secondary" onclick="this.closest('.ai-result-card').remove()">忽略</button>`;
+    cardHTML += `</div></div>`;
+    card.innerHTML = cardHTML;
+    // 存储 action 函数引用
+    window._aiActions = actions.map(a => a.fn);
+    wrap.appendChild(card);
+    scrollAiChat();
+  }, 300);
+}
+
+/* ── 应用游览时长调整 ── */
+function applyDurationChange(spotNameFragment, newHour) {
+  let applied = false;
+  destinations.forEach(dest => {
+    if (dest.name && dest.name.includes(spotNameFragment)) {
+      dest.visitHour = Math.floor(newHour);
+      dest.visitMin  = Math.round((newHour - Math.floor(newHour)) * 60);
+      applied = true;
+      // 同步更新UI
+      const hSel = document.getElementById('durH-' + dest.id);
+      const mSel = document.getElementById('durM-' + dest.id);
+      const prev = document.getElementById('durPreview-' + dest.id);
+      if (hSel) hSel.value = dest.visitHour;
+      if (mSel) mSel.value = dest.visitMin;
+      if (prev) prev.textContent = `共${dest.visitHour > 0 ? dest.visitHour + 'h' : ''}${dest.visitMin > 0 ? dest.visitMin + 'min' : ''}`;
+    }
+  });
+  if (applied) {
+    showToast(`✅ 已调整游览时长，正在重新规划...`, 'success');
+    setTimeout(() => planRoute(), 500);
+  } else {
+    showToast('未找到匹配景点，请手动调整', 'warning');
+  }
+}
+
+/* ── 刷新餐厅推荐（根据口味偏好重新搜索） ── */
+function refreshMealRecommendations(userPref) {
+  // 提取偏好关键词，更新搜索类型
+  const foodTypeMap = {
+    '川菜': '川菜', '火锅': '火锅', '粤菜': '粤菜',
+    '海鲜': '海鲜', '素食': '素食', '日料': '日本料理',
+    '烧烤': '烧烤', '下午茶': '下午茶', '咖啡': '咖啡厅',
+  };
+  let keyword = '';
+  for (const [k, v] of Object.entries(foodTypeMap)) {
+    if (userPref.includes(k)) { keyword = v; break; }
+  }
+  // 找到已渲染的餐厅块，重新加载
+  const mealBodies = document.querySelectorAll('[id^="body-meal-tl-"]');
+  if (mealBodies.length === 0) {
+    showToast('请先完成路线规划后再刷新餐厅推荐', 'warning');
+    return;
+  }
+  mealBodies.forEach(body => {
+    body.dataset.loaded = '0';
+    body.dataset.keyword = keyword;
+  });
+  // 重新触发加载（带关键词）
+  autoLoadTlMealBlocksWithKeyword(window._tlMealQueue || [], keyword);
+  showToast(`🍜 已根据偏好重新搜索餐厅${keyword ? '（'+keyword+'）' : ''}`, 'success');
+  switchTab('schedule');
+}
+
+/* ── 带关键词的餐厅搜索 ── */
+function autoLoadTlMealBlocksWithKeyword(queue, keyword) {
+  if (!queue || queue.length === 0) return;
+  queue.forEach((item, idx) => {
+    setTimeout(() => {
+      const body = document.getElementById('body-meal-' + item.slotId);
+      if (!body) return;
+      body.dataset.loaded = '1';
+      body.innerHTML = '<div class="tl-meal-loading"><div class="tl-meal-spinner"></div>正在搜索附近优质餐厅…</div>';
+      fetchNearbyRestaurantsWithKeyword(item.lng, item.lat, 1500, keyword).then(list => {
+        if (!list || list.length === 0) {
+          body.innerHTML = '<div class="tl-meal-empty">😕 暂未找到符合条件的餐厅，建议扩大搜索范围</div>';
+          return;
+        }
+        let html = '<div class="restaurant-list">';
+        list.forEach((r, i) => { html += renderRestaurantCard(r, item.lng, item.lat, i === 0); });
+        html += '</div>';
+        body.innerHTML = html;
+      });
+    }, idx * 700 + 200);
+  });
+}
+
+/* ── 带关键词的高德餐厅搜索 ── */
+function fetchNearbyRestaurantsWithKeyword(lng, lat, radius, keyword) {
+  return new Promise(resolve => {
+    if (!lng || !lat) { resolve([]); return; }
+    AMap.plugin('AMap.PlaceSearch', () => {
+      const ps = new AMap.PlaceSearch({
+        type: '050000',
+        extensions: 'all',
+        pageSize: 6,
+        pageIndex: 1,
+      });
+      const searchFn = keyword
+        ? (cb) => ps.searchNearBy(keyword, [lng, lat], radius, cb)
+        : (cb) => ps.searchNearBy('', [lng, lat], radius, cb);
+      searchFn((status, result) => {
+        if (status === 'complete' && result.info === 'OK') {
+          const pois = (result.poiList && result.poiList.pois) || [];
+          const list = pois
+            .filter(p => p.name && p.location)
+            .slice(0, 5)
+            .map((p, idx) => ({
+              id:      p.id || '',
+              name:    p.name || '未知餐厅',
+              type:    (p.type || '').split(';').pop() || '餐饮',
+              address: p.address || '',
+              tel:     Array.isArray(p.tel) ? p.tel[0] : (p.tel || ''),
+              rating:  p.biz_ext && p.biz_ext.rating ? parseFloat(p.biz_ext.rating) : 0,
+              cost:    p.biz_ext && p.biz_ext.cost   ? p.biz_ext.cost : '',
+              lng:     p.location.lng,
+              lat:     p.location.lat,
+              rank:    idx + 1,
+            }))
+            .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+          resolve(list);
+        } else {
+          resolve([]);
+        }
+      });
+    });
+  });
+}
+
+/* ═══ UI 辅助函数 ═══ */
+function appendAiBubble(role, text) {
+  const wrap = document.getElementById('ai-chat-wrap');
+  const div = document.createElement('div');
+  div.className = `ai-bubble ${role}`;
+  const avatarContent = role === 'bot' ? '✨' : '👤';
+  const avatarClass   = role === 'bot' ? 'bot' : 'user';
+  // 将换行符转为 <br>，保留段落
+  const safeText = text.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  div.innerHTML = `
+    <div class="ai-avatar ${avatarClass}">${avatarContent}</div>
+    <div class="ai-msg">${safeText}</div>
+  `;
+  wrap.appendChild(div);
+  scrollAiChat();
+  return div;
+}
+
+function appendAiThinking() {
+  const wrap = document.getElementById('ai-chat-wrap');
+  const id = 'thinking-' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'ai-bubble bot';
+  div.id = id;
+  div.innerHTML = `
+    <div class="ai-avatar bot">✨</div>
+    <div class="ai-msg" style="padding:8px 12px;">
+      <div class="ai-thinking">
+        <div class="ai-thinking-dot"></div>
+        <div class="ai-thinking-dot"></div>
+        <div class="ai-thinking-dot"></div>
+      </div>
+    </div>
+  `;
+  wrap.appendChild(div);
+  scrollAiChat();
+  return id;
+}
+
+function removeAiThinking(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function appendAiStreamBubble(bubbleId) {
+  const wrap = document.getElementById('ai-chat-wrap');
+  const div = document.createElement('div');
+  div.className = 'ai-bubble bot';
+  div.id = bubbleId;
+  div.innerHTML = `
+    <div class="ai-avatar bot">✨</div>
+    <div class="ai-msg" id="msg-${bubbleId}"></div>
+  `;
+  wrap.appendChild(div);
+  scrollAiChat();
+}
+
+function updateAiStreamBubble(bubbleId, text) {
+  const msgEl = document.getElementById('msg-' + bubbleId);
+  if (!msgEl) return;
+  const safeText = text.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  msgEl.innerHTML = safeText;
+}
+
+function scrollAiChat() {
+  const wrap = document.getElementById('ai-chat-wrap');
+  if (wrap) requestAnimationFrame(() => { wrap.scrollTop = wrap.scrollHeight; });
+}
+
+function setAiSendLoading(loading) {
+  const btn  = document.getElementById('ai-send-btn');
+  const icon = document.getElementById('ai-send-icon');
+  if (!btn || !icon) return;
+  btn.disabled = loading;
+  if (loading) {
+    icon.outerHTML = '<div class="spinner" id="ai-send-icon" style="border-top-color:#fff;width:14px;height:14px;"></div>';
+  } else {
+    const el = document.getElementById('ai-send-icon');
+    if (el && el.className.includes('spinner')) el.outerHTML = '<span id="ai-send-icon">➤</span>';
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   ✨ AI 智能行程助手 · 抽屉对话框
+   模型: glm-4-flash | 实时流式输出 | 直接更新攻略
+═══════════════════════════════════════════════════════════ */
+const _AI_PROXY_URL = '/api/ai/chat/stream';
+
+let _aibHistory = [];
+let _aibBusy    = false;
+let _aiPendingProposal = null; // AI 生成、尚未确认的目的地方案
+
+/* ── 开关抽屉 ── */
+function openAiDrawer() {
+  document.getElementById('ai-overlay').classList.add('open');
+  document.getElementById('ai-drawer').classList.add('open');
+  setTimeout(function(){
+    var ta = document.getElementById('ai-ta');
+    if(ta) ta.focus();
+    _scrollAibChat();
+  }, 400);
+}
+function closeAiDrawer() {
+  document.getElementById('ai-overlay').classList.remove('open');
+  document.getElementById('ai-drawer').classList.remove('open');
+}
+
+/* ── FAB 显示控制 ── */
+function showAiFab() {
+  var f = document.getElementById('ai-fab');
+  if(f) f.classList.add('visible');
+}
+
+/* ── 构建行程上下文 ── */
+function _buildCtx() {
+  if(!planResult || !planResult.points) return '（行程尚未规划）';
+  var pts = planResult.points, sc = planResult.schedule;
+  var lines = [
+    '=== 当前行程 ===',
+    '出发地：' + pts[0].name,
+    '出发时间：' + decimalToHHMM(planResult.startTime || 9),
+    '出行方式：' + (planResult.travelMode || '步行'),
+    '总距离：' + planResult.totalDist.toFixed(1) + 'km，返回：' + decimalToHHMM(planResult.returnTime),
+    '景点（共' + (planResult.route.length-2) + '个）：'
+  ];
+  sc.forEach(function(item, i){
+    if(item.isReturn) return;
+    var p = item.point;
+    var h = p.visitHour||Math.floor(p.visitDuration||2);
+    var m = p.visitMin||Math.round(((p.visitDuration||2)-Math.floor(p.visitDuration||2))*60);
+    lines.push('  '+(i+1)+'. '+p.name+
+      '  到达:'+decimalToHHMM(item.arrivalTime)+
+      ' 游览:'+decimalToHHMM(item.startVisitTime)+
+      ' 离开:'+decimalToHHMM(item.leaveTime)+
+      '  时长:'+h+'h'+m+'min'+
+      '  开放:'+(p.openTime!==null?decimalToHHMM(p.openTime):'不限')+
+      '-'+(p.closeTime!==null?decimalToHHMM(p.closeTime):'不限'));
+  });
+  return lines.join('\n');
+}
+
+/* ── 系统 Prompt：AI 首先生成候选地点，现有 DP 仍负责最终最优路线 ── */
+function _buildSys() {
+  return '你是“智旅导航”的行程需求解析与景点推荐助手。\n' +
+    '核心原则：你只负责根据用户偏好推荐候选景点、解释每个景点特色，并给出建议停留时长；真正的最优访问顺序和路线可行性将由程序的 DP 最优路径算法计算。\n' +
+    '绝对不要在用户确认候选景点之前声称已经生成最优路线，也不要直接替用户决定最终路线。\n\n' +
+    '【已有行程上下文】\n' + _buildCtx() + '\n\n' +
+    '【输出要求：必须严格返回一个 JSON 对象，不要 Markdown，不要 JSON 之外文字】\n' +
+    'JSON 键名和结构分隔符只能使用英文半角双引号、英文逗号和英文冒号；文本内部若需要引号，必须使用中文书名号《》或单引号，禁止使用未转义的英文双引号。\n' +
+    '{"reply":"给用户显示的中文回复。先说明这是候选推荐，不是最终路线；简洁介绍整体思路，并提醒用户勾选想去的地点后再生成最优路线。",' +
+    '"action":"recommend_destinations|edit_current_plan|none",' +
+    '"start_location":null,' +
+    '"departure_time":null,' +
+    '"destinations":[{"name":"可被高德搜索的具体POI完整名称，最好含城市","duration_minutes":120,"reason":"为什么推荐它","highlights":"这个景点的核心特色/看点，20到45字","best_time":"建议游览时段，例如 上午/下午/傍晚；不确定则写null","tips":"简短注意事项或适合人群；不确定则写空字符串"}],' +
+    '"duration_updates":[{"name":"已有景点名称","duration_minutes":180}],' +
+    '"restaurant_keyword":null}\n\n' +
+    '【规则】\n' +
+    '1. 如果用户尚未规划行程且表达了旅游/景点推荐需求，action 必须为 recommend_destinations，并给出 3 至 8 个具体候选景点；不要直接规划路线。\n' +
+    '2. 如果用户没有说明城市或区域，action 必须为 none，并在 reply 中先询问城市/出发地/游玩时长，不得随便猜城市。\n' +
+    '3. 如果用户说了出发地，例如“从北京站出发”，将其填入 start_location；没有明确出发地则必须为 null，不得猜测酒店或当前位置。\n' +
+    '4. 如果用户明确说了出发时间，将其转换为 HH:MM 写入 departure_time；否则为 null。\n' +
+    '5. destinations 中只能放用户可能真正游览/停留的地点，不放空泛区域；名称尽量带城市避免同名误匹配。\n' +
+    '6. 每个候选地点必须有 reason 和 highlights，让用户先理解特色再勾选。\n' +
+    '7. 已有行程上仅修改停留时间时，action 为 edit_current_plan，并填写 duration_updates；餐厅偏好放入 restaurant_keyword。\n' +
+    '8. 用户要求“换一批、删掉某地、加一个地点”时，返回完整替代 destinations 列表，action 为 recommend_destinations。\n' +
+    '9. reply 中必须明确：这只是候选景点清单，用户勾选后系统才会解析地点并生成最优路线。';
+}
+
+/* ── 调用 AI 后端代理：前端不保存模型 API Key ── */
+async function _callZhipu(msg) {
+  var msgs = [{ role:'system', content:_buildSys() }];
+  _aibHistory.slice(-12).forEach(function(m){ msgs.push(m); });
+  msgs.push({ role:'user', content:msg });
+  var resp = await fetch(_AI_PROXY_URL, {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json' },
+    body:JSON.stringify({ model:'glm-4-flash', messages:msgs, stream:true, temperature:0.55, max_tokens:1100 })
+  });
+  if(!resp.ok) throw new Error('API '+resp.status);
+  return resp;
+}
+
+/* ── 主发送函数 ── */
+async function aibSendMsg() {
+  if(_aibBusy) return;
+  var ta  = document.getElementById('ai-ta');
+  var msg = ta.value.trim();
+  if(!msg){ ta.focus(); return; }
+  _aibBusy = true; _setAibLoad(true); ta.value = '';
+
+  _addBubble('user', msg);
+  _aibHistory.push({ role:'user', content:msg });
+  var tid = _addThinking();
+
+  try {
+    var resp   = await _callZhipu(msg);
+    var reader = resp.body.getReader();
+    var dec    = new TextDecoder('utf-8');
+    var full='', buf='';
+    while(true){
+      var rx = await reader.read();
+      if(rx.done) break;
+      buf += dec.decode(rx.value,{stream:true});
+      var lines = buf.split('\n'); buf = lines.pop();
+      for(var li=0;li<lines.length;li++){
+        var t=lines[li].trim();
+        if(!t||t==='data: [DONE]'||!t.startsWith('data:')) continue;
+        try{
+          var j=JSON.parse(t.slice(5).trim());
+          var d=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content||'';
+          if(d) full+=d;
+        }catch(e){}
+      }
+    }
+    _removeEl(tid);
+    var payload = _parseAiPayload(full);
+    if(payload){
+      _aibHistory.push({ role:'assistant', content:JSON.stringify(payload) });
+      _addBubble('bot', payload.reply || '我已整理出可执行的行程建议。');
+      _handleAiPayload(payload);
+    } else {
+      // 结构化回复损坏时，不把原始 JSON 技术文本展示给用户。
+      // 例如模型偶尔会把 JSON 结构中的逗号/引号输出为中文标点。
+      _aibHistory.push({ role:'assistant', content:'AI 返回的候选景点数据格式异常，未能生成选择卡片。' });
+      _addBubble('bot', '我已经生成了推荐内容，但候选景点卡片解析失败。请点击下方按钮重新生成，我会只返回可选择的景点清单。');
+      _renderRetryRecommendation(msg);
+    }
+  } catch(err){
+    _removeEl(tid);
+    _addBubble('bot','❌ 请求失败：'+err.message+'\n请检查网络后重试。');
+  }
+  _aibBusy=false; _setAibLoad(false); _scrollAibChat();
+}
+
+/* ── 快捷发送 ── */
+function aibSend(text){
+  var ta=document.getElementById('ai-ta');
+  ta.value=text; aibSendMsg();
+}
+function aibKeydown(e){
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); aibSendMsg(); }
+}
+
+/* ── 解析模型 JSON；容忍模型偶尔加代码围栏 ── */
+function _parseAiPayload(text){
+  if(!text) return null;
+  var cleaned=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+  var first=cleaned.indexOf('{'), last=cleaned.lastIndexOf('}');
+  if(first<0||last<=first) return null;
+  var raw=cleaned.slice(first,last+1);
+
+  // 首先解析标准 JSON。
+  var parsed=_tryParseAiJson(raw);
+  if(parsed) return parsed;
+
+  // 智谱偶尔会把 JSON 结构标点写成中文排版符号。
+  // 这里只修复“字段边界”的引号/冒号/逗号，不会把特色介绍正文中的中文引号粗暴替换掉。
+  var repaired=raw
+    .replace(/”\s*[，,]\s*[“"](?=[A-Za-z_][A-Za-z0-9_]*[”"]?\s*[:：])/g, '\",\"')
+    .replace(/([,{]\s*)“([A-Za-z_][A-Za-z0-9_]*)”\s*[:：]/g, '$1\"$2\":')
+    .replace(/([,{]\s*)“([A-Za-z_][A-Za-z0-9_]*)\"\s*[:：]/g, '$1\"$2\":')
+    .replace(/([,{]\s*)\"([A-Za-z_][A-Za-z0-9_]*)\"\s*：/g, '$1\"$2\":')
+    .replace(/”\s*([}\]])/g, '\"$1');
+  return _tryParseAiJson(repaired);
+}
+
+function _tryParseAiJson(raw){
+  try{
+    var obj=JSON.parse(raw);
+    if(!obj || typeof obj!=='object') return null;
+    if(!Array.isArray(obj.destinations)) obj.destinations=[];
+    if(!Array.isArray(obj.duration_updates)) obj.duration_updates=[];
+    return obj;
+  }catch(e){ return null; }
+}
+
+function _renderRetryRecommendation(originalMsg){
+  var wrap=document.getElementById('ai-dc');
+  var card=document.createElement('div');
+  card.className='ai-act-card';
+  card.innerHTML='<div class=\"ai-act-title\">⚠️ 推荐卡片生成失败</div>'+
+    '<div class=\"ai-resolve-note\">AI 的文字已经返回，但格式中出现了无法自动修正的标点问题。重新生成不会进入路线规划。</div>'+
+    '<div class=\"ai-act-btns\">'+
+    '<button class=\"ai-ap\">重新生成候选景点</button>'+
+    '<button class=\"ai-as\" onclick=\"this.closest(\'.ai-act-card\').remove()\">忽略</button></div>';
+  card.querySelector('.ai-ap').onclick=function(){
+    card.remove();
+    var ta=document.getElementById('ai-ta');
+    ta.value=originalMsg+'；请重新严格输出候选景点卡片，不要输出最终路线。';
+    aibSendMsg();
+  };
+  wrap.appendChild(card);
+  _scrollAibChat();
+}
+
+/* ── 将结构化 proposal 显示为确认卡，而不是立即篡改用户行程 ── */
+function _handleAiPayload(payload){
+  if(payload.action==='recommend_destinations' && payload.destinations.length){
+    var clean = payload.destinations.slice(0,10).map(function(d){
+      var mins=Math.max(30, Math.min(720, parseInt(d.duration_minutes,10)||120));
+      mins=Math.round(mins/30)*30;
+      return {
+        name:String(d.name||'').trim(),
+        duration_minutes:mins,
+        reason:String(d.reason||'').trim(),
+        highlights:String(d.highlights||'').trim(),
+        best_time:d.best_time===null ? '' : String(d.best_time||'').trim(),
+        tips:String(d.tips||'').trim()
+      };
+    }).filter(function(d){ return d.name; });
+    if(clean.length){
+      _aiPendingProposal={
+        destinations:clean,
+        start_location:payload.start_location ? String(payload.start_location).trim() : null,
+        departure_time:payload.departure_time ? String(payload.departure_time).trim() : null
+      };
+      _renderCandidateCard(_aiPendingProposal);
+    }
+  }
+  _renderEditActions(payload);
+}
+
+function _renderCandidateCard(proposal){
+  var wrap=document.getElementById('ai-dc');
+  var card=document.createElement('div');
+  card.className='ai-act-card';
+  var h='<div class="ai-act-title">📍 AI 推荐候选景点</div>'+
+    '<div class="ai-resolve-note">下面只是候选清单，不会自动生成路线。请先看每个景点特色，勾选想去的地点后，再点击生成最优路线。</div>'+
+    '<div class="ai-candidate-list">';
+  proposal.destinations.forEach(function(d,i){
+    var hours=(d.duration_minutes/60).toFixed(d.duration_minutes%60===0?0:1);
+    h+='<label class="ai-candidate-item">'+
+      '<input class="ai-candidate-check" type="checkbox" data-ai-candidate-index="'+i+'" checked />'+
+      '<div>'+
+        '<div class="ai-candidate-name-row"><span class="ai-candidate-num">'+(i+1)+'</span><span class="ai-candidate-name">'+_escapeHtml(d.name)+'</span></div>'+
+        '<div class="ai-candidate-meta">建议停留 '+hours+' 小时'+(d.best_time?' · 建议时段：'+_escapeHtml(d.best_time):'')+'</div>'+
+        (d.highlights?'<div class="ai-candidate-feature"><b>特色：</b>'+_escapeHtml(d.highlights)+'</div>':'')+
+        (d.reason?'<div class="ai-candidate-feature"><b>推荐理由：</b>'+_escapeHtml(d.reason)+'</div>':'')+
+        (d.tips?'<div class="ai-candidate-meta">提示：'+_escapeHtml(d.tips)+'</div>':'')+
+      '</div></label>';
+  });
+  h+='</div>';
+  if(proposal.start_location){ h+='<div class="ai-resolve-note">识别到出发地：'+_escapeHtml(proposal.start_location)+'</div>'; }
+  else { h+='<div class="ai-resolve-note">未识别到出发地。生成路线前请在左侧设置出发地点，或继续告诉 AI：“从 XX 出发”。</div>'; }
+  if(proposal.departure_time){ h+='<div class="ai-resolve-note">识别到出发时间：'+_escapeHtml(proposal.departure_time)+'</div>'; }
+  h+='<div class="ai-act-btns">'+
+    '<button class="ai-ap" onclick="applyAiProposal(true,this.closest(\'.ai-act-card\'))">使用选中地点生成最优路线</button>'+
+    '<button class="ai-as" onclick="applyAiProposal(false,this.closest(\'.ai-act-card\'))">仅填入选中地点</button>'+
+    '<button class="ai-as" onclick="this.closest(\'.ai-act-card\').remove()">忽略</button></div>';
+  card.innerHTML=h;
+  wrap.appendChild(card); _scrollAibChat();
+}
+
+function _renderEditActions(payload){
+  var acts=[];
+  payload.duration_updates.forEach(function(u){
+    var mins=parseInt(u.duration_minutes,10);
+    if(u.name && mins>0){
+      acts.push({icon:'⏱️',label:'将“'+u.name+'”游览时长调整为 '+(mins/60)+' 小时',fn:function(){_applyDurMinutes(u.name,mins);}});
+    }
+  });
+  if(payload.restaurant_keyword){
+    var kw=String(payload.restaurant_keyword).trim();
+    if(kw) acts.push({icon:'🍜',label:'按“'+kw+'”刷新餐厅推荐',fn:function(){_refreshMeals(kw);}});
+  }
+  if(!acts.length) return;
+  var wrap=document.getElementById('ai-dc'), card=document.createElement('div');
+  card.className='ai-act-card';
+  var h='<div class="ai-act-title">💡 可执行调整</div>';
+  acts.forEach(function(a){h+='<div class="ai-act-item"><span>'+a.icon+'</span><span>'+_escapeHtml(a.label)+'</span></div>';});
+  h+='<div class="ai-act-btns">';
+  window._aActs=acts.map(function(a){return function(el){if(el)el.remove();a.fn();};});
+  acts.forEach(function(a,i){h+='<button class="ai-ap" onclick="window._aActs['+i+'](this.closest(\'.ai-act-card\'))">'+a.icon+' 立即应用</button>';});
+  h+='<button class="ai-as" onclick="this.closest(\'.ai-act-card\').remove()">忽略</button></div>';
+  card.innerHTML=h; wrap.appendChild(card); _scrollAibChat();
+}
+
+/* ── AI proposal 写入已有 destinations，并用高德自动解析真实坐标 ── */
+async function applyAiProposal(autoPlan, card){
+  if(!_aiPendingProposal || !_aiPendingProposal.destinations.length){
+    showToast('没有可应用的 AI 候选地点','warning'); return;
+  }
+  var selected=[];
+  if(card){
+    var checks=card.querySelectorAll('.ai-candidate-check');
+    checks.forEach(function(ch){
+      if(ch.checked){
+        var idx=parseInt(ch.dataset.aiCandidateIndex,10);
+        if(!isNaN(idx) && _aiPendingProposal.destinations[idx]) selected.push(_aiPendingProposal.destinations[idx]);
+      }
+    });
+  } else {
+    selected=_aiPendingProposal.destinations.slice();
+  }
+  if(!selected.length){
+    showToast('请至少勾选一个候选地点','warning'); return;
+  }
+  if(card) card.remove();
+  var proposal=_aiPendingProposal;
+  if(proposal.departure_time && hhmmToDecimal(proposal.departure_time)!==null){
+    document.getElementById('departure-time').value=proposal.departure_time;
+  }
+  destinations=selected.map(function(c){
+    var mins=c.duration_minutes;
+    return {
+      id:'dest_'+(++destIdCounter), name:c.name, lng:null, lat:null,
+      openTime:null, closeTime:null,
+      visitHour:Math.floor(mins/60), visitMin:mins%60,
+      source:'ai', reason:c.reason||'', highlights:c.highlights||'', bestTime:c.best_time||'', tips:c.tips||''
+    };
+  });
+  renderDestList();
+  switchTab('planner');
+  showToast('已填入选中的 '+selected.length+' 个候选地点，正在解析真实地点…','info',3500);
+
+  if(proposal.start_location && !startPoint){
+    var startPoi=await _resolveFirstPoi(proposal.start_location);
+    if(startPoi) setStartPoint({name:startPoi.name,lng:startPoi.location.lng,lat:startPoi.location.lat});
+    else showToast('无法自动匹配出发地点，请手动选择出发地','warning',4000);
+  }
+  var unresolved=await resolveAiDestinations();
+  if(unresolved.length){
+    showToast('以下地点未能自动匹配，请手动选择：'+unresolved.join('、'),'warning',5000);
+    return;
+  }
+  if(autoPlan){
+    if(!startPoint){
+      showToast('景点已自动录入。请先设置出发地点，再点击规划路线。','warning',4500);
+      return;
+    }
+    closeAiDrawer();
+    await planRoute();
+  } else {
+    showToast('选中地点已解析完成。你可以继续修改，然后点击规划路线。','success');
+  }
+}
+
+function _resolveFirstPoi(query){
+  return new Promise(function(resolve){
+    AMap.plugin('AMap.PlaceSearch', function(){
+      var ps=new AMap.PlaceSearch({pageSize:5, city:'全国', extensions:'all'});
+      ps.search(query,function(status,result){
+        if(status==='complete' && result.poiList && result.poiList.pois && result.poiList.pois.length){
+          var p=result.poiList.pois.find(function(x){return x.location;});
+          resolve(p||null);
+        } else resolve(null);
+      });
+    });
+  });
+}
+
+async function resolveAiDestinations(){
+  var unresolved=[];
+  for(var i=0;i<destinations.length;i++){
+    var dest=destinations[i];
+    if(dest.lat!==null && dest.lng!==null) continue;
+    var poi=await _resolveFirstPoi(dest.name);
+    if(!poi){ unresolved.push(dest.name); continue; }
+    dest.name=poi.name; dest.lng=poi.location.lng; dest.lat=poi.location.lat;
+    var hours=matchSpotHours(poi.name);
+    if(hours.open!==null) dest.openTime=hours.open;
+    if(hours.close!==null) dest.closeTime=hours.close;
+  }
+  renderDestList();
+  return unresolved;
+}
+
+function _escapeHtml(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function _applyDurMinutes(name, mins){
+  _applyDur(name, mins/60);
+}
+
+/* ── 向后兼容：模型未按 JSON 输出时，仅保留已有行程的安全动作 ── */
+function _detectLegacyActs(reply, userMsg){
+  if(!planResult) return;
+  var payload={duration_updates:[],restaurant_keyword:null};
+  var dm=reply.match(/([^\s，。、]+?)(?:的)?游览时间?(?:调整|改|延长|缩短)(?:为|到)?(\d+(?:\.\d+)?)\s*(?:小时|h)/i);
+  if(dm) payload.duration_updates.push({name:dm[1],duration_minutes:Math.round(parseFloat(dm[2])*60)});
+  var fds=['川菜','粤菜','火锅','烧烤','素食','海鲜','性价比','颜值','下午茶','咖啡','烤鸭'];
+  var fk=fds.find(function(k){return userMsg.includes(k)||reply.includes(k);});
+  if(fk) payload.restaurant_keyword=fk;
+  _renderEditActions(payload);
+}
+
+/* ── 应用时长 ── */
+function _applyDur(frag, newH){
+  var hit=false;
+  destinations.forEach(function(d){
+    if(d.name&&d.name.includes(frag)){
+      d.visitHour=Math.floor(newH); d.visitMin=Math.round((newH-Math.floor(newH))*60); hit=true;
+      var hs=document.getElementById('durH-'+d.id);
+      var ms=document.getElementById('durM-'+d.id);
+      var pv=document.getElementById('durPreview-'+d.id);
+      if(hs)hs.value=d.visitHour; if(ms)ms.value=d.visitMin;
+      if(pv)pv.textContent='共'+(d.visitHour>0?d.visitHour+'h':'')+(d.visitMin>0?d.visitMin+'min':'');
+    }
+  });
+  if(hit){ showToast('已调整时长，重新规划中…','success'); closeAiDrawer(); setTimeout(function(){ planRoute(); },500); }
+  else showToast('未找到匹配景点，请手动调整','warning');
+}
+
+/* ── 刷新餐厅 ── */
+function _refreshMeals(kw){
+  var bodies=document.querySelectorAll('[id^="body-meal-tl-"]');
+  if(!bodies.length){ showToast('请先完成路线规划','warning'); return; }
+  bodies.forEach(function(b){ b.dataset.loaded='0'; });
+  autoLoadTlMealBlocksWithKeyword(window._tlMealQueue||[],kw);
+  showToast('已按「'+kw+'」重新搜索餐厅 \uD83C\uDF5C','success');
+  closeAiDrawer(); switchTab('schedule');
+}
+
+/* ═══ UI 工具函数 ═══ */
+function _addBubble(role,text){
+  var w=document.getElementById('ai-dc');
+  var d=document.createElement('div'); d.className='aib '+role;
+  var ico=role==='bot'?'\u2728':'\uD83D\uDC64';
+  var s=text.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  d.innerHTML='<div class="aib-av '+role+'">'+ico+'</div><div class="aib-msg">'+s+'</div>';
+  w.appendChild(d); _scrollAibChat();
+}
+function _addThinking(){
+  var w=document.getElementById('ai-dc');
+  var id='at'+Date.now();
+  var d=document.createElement('div'); d.className='aib bot'; d.id=id;
+  d.innerHTML='<div class="aib-av bot">\u2728</div><div class="aib-msg" style="padding:8px 12px"><div class="aib-thinking"><div class="aib-dot"></div><div class="aib-dot"></div><div class="aib-dot"></div></div></div>';
+  w.appendChild(d); _scrollAibChat(); return id;
+}
+function _removeEl(id){ var e=document.getElementById(id); if(e)e.remove(); }
+function _addStream(id){
+  var w=document.getElementById('ai-dc');
+  var d=document.createElement('div'); d.className='aib bot'; d.id=id;
+  d.innerHTML='<div class="aib-av bot">\u2728</div><div class="aib-msg" id="am'+id+'"></div>';
+  w.appendChild(d); _scrollAibChat();
+}
+function _updateStream(id,text){
+  var e=document.getElementById('am'+id); if(!e)return;
+  e.innerHTML=text.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+function _scrollAibChat(){
+  var w=document.getElementById('ai-dc');
+  if(w) requestAnimationFrame(function(){ w.scrollTop=w.scrollHeight; });
+}
+function _setAibLoad(on){
+  var btn=document.getElementById('ai-sb');
+  var ico=document.getElementById('ai-sb-icon');
+  if(!btn||!ico)return; btn.disabled=on;
+  if(on){ ico.outerHTML='<div class="spinner" id="ai-sb-icon" style="border-top-color:#fff;width:14px;height:14px;border-width:2px;"></div>'; }
+  else{
+    var e=document.getElementById('ai-sb-icon');
+    if(e&&e.className&&e.className.includes('spinner'))e.outerHTML='<span id="ai-sb-icon">\u25BA</span>';
+  }
+}
+
+window.onload = () => {
+  try { initMap(); } catch(e) { console.error('Map init failed:', e); showToast('地图加载失败，请刷新重试', 'error'); }
+};
+</script>
+
+<!-- ✨ AI 智能行程助手 · 悬浮抽屉 -->
+<div id="ai-overlay" onclick="closeAiDrawer()"></div>
+<div id="ai-drawer">
+  <div class="ai-handle"></div>
+  <div class="ai-dh">
+    <div class="ai-dh-ava">✨</div>
+    <div class="ai-dh-info">
+      <div class="ai-dh-name">AI 智能行程助手</div>
+      <div class="ai-dh-sub"><span class="ai-dot-live"></span>智谱AI · GLM-4 Flash · 先选景点再规划路线</div>
+    </div>
+    <span class="ai-dh-tag">SMART</span>
+    <button class="ai-dh-close" onclick="closeAiDrawer()">✕</button>
+  </div>
+  <div class="ai-dc" id="ai-dc">
+    <div class="aib bot">
+      <div class="aib-av bot">✨</div>
+      <div class="aib-msg">
+        <div class="ai-wc">
+          <div class="ai-wc-t">🧭 先告诉我你想怎么玩</div>
+          <div class="ai-wc-i">📍 <b>AI 选景点</b>：「从北京站出发，历史文化一日游」</div>
+          <div class="ai-wc-i">🌿 <b>偏好路线</b>：「杭州半天，轻松一点，喜欢自然景色」</div>
+          <div class="ai-wc-i">📸 <b>主题推荐</b>：「上海一天，适合拍照和吃本帮菜」</div>
+          <div class="ai-wc-i">✅ 先看景点特色并勾选，再由最优路径算法规划路线</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ai-chips">
+    <button class="aicp t" onclick="aibSend('从北京站出发，安排一天历史文化路线，上午9点出发。先推荐候选景点和特色，我再选择')">🏛️ 北京历史一日游</button>
+    <button class="aicp a" onclick="aibSend('上海一天，想拍照并体验城市特色，不要太赶。先推荐候选地点和特色，我再选择')">📸 上海拍照路线</button>
+    <button class="aicp b" onclick="aibSend('杭州半天，喜欢自然景色，路线轻松一点。先推荐候选地点和特色，我再选择')">🌿 杭州轻松半日</button>
+    <button class="aicp g" onclick="aibSend('成都一天，想看代表性景点并吃当地美食。先推荐候选地点和特色，我再选择')">🍜 成都美食路线</button>
+    <button class="aicp t" onclick="aibSend('我第一次来这个城市，请先推荐几个经典候选景点和特色，我再选择去哪几个')">🧭 首次到访</button>
+  </div>
+  <div class="ai-di">
+    <div class="ai-st" id="ai-st">
+      <span class="ai-dot-live"></span>
+      <span>智谱AI 已就绪 · Ctrl+Enter 发送</span>
+    </div>
+    <div class="ai-dr">
+      <textarea class="ai-ta" id="ai-ta" rows="2"
+        placeholder="例如：从北京站出发，明天玩一天，先推荐几个历史和美食相关景点，我再选择..."
+        onkeydown="aibKeydown(event)"></textarea>
+      <button class="ai-sb" id="ai-sb" onclick="aibSendMsg()">
+        <span id="ai-sb-icon">➤</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
