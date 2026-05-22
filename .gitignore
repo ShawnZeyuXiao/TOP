@@ -1,6 +1,10 @@
 .env
-.venv/
-__pycache__/
-*.pyc
+.env.local
+.env.*.local
+.vercel/
+node_modules/
 .DS_Store
 server.log
+__pycache__/
+*.pyc
+.venv/
